@@ -1,0 +1,91 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from leadflow.analyzer import analyze, rule_based_analysis, score_lead
+from leadflow.llm import LLMClient, LLMConfig, LLMError, extract_json
+from leadflow.models import Email, LeadAnalysis
+from leadflow.pipeline import RunConfig, run
+from leadflow.sources import read_folder
+
+ROOT = Path(__file__).resolve().parent.parent
+INBOX = ROOT / "sample_data" / "inbox"
+LABELS = json.loads((ROOT / "sample_data" / "labels.json").read_text())
+
+
+class FakeLLM(LLMClient):
+    """Stands in for a real model: returns canned JSON / text."""
+
+    def __init__(self, reply: str | Exception):
+        self.config = LLMConfig(provider="fake", model="fake")
+        self.reply = reply
+
+    def complete(self, system, user, max_tokens=1024):
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return self.reply
+
+
+def offline() -> LLMClient:
+    return LLMClient(LLMConfig(provider="offline"))
+
+
+def test_sample_inbox_categories_match_labels():
+    emails = list(read_folder(INBOX))
+    assert len(emails) == 10
+    for e in emails:
+        assert rule_based_analysis(e).category == LABELS[e.message_id], e.subject
+
+
+def test_scoring_is_explainable_and_bounded():
+    a = score_lead(LeadAnalysis(category="sales_lead", summary="", company="Acme", need="build a support chatbot",
+                                budget_usd=20000, urgency="high", decision_maker=True))
+    assert a.score == 100 and a.priority == "hot"
+    assert any("budget" in r for r in a.score_reasons)
+    cold = score_lead(LeadAnalysis(category="sales_lead", summary="", need="ideas"))
+    assert cold.priority == "cold"
+    assert score_lead(LeadAnalysis(category="spam", summary="")).score == 0
+
+
+def test_budget_ranges_take_lower_bound():
+    e = Email("x", "A", "a@b.example", "Quote", "Budget is $5,000 - $8,000.\n\nA\nCEO, B")
+    assert rule_based_analysis(e).budget_usd == 5000
+    e2 = Email("y", "A", "a@b.example", "Quote", "We can spend $12k on this.")
+    assert rule_based_analysis(e2).budget_usd == 12000
+
+
+def test_llm_json_is_used_and_scored_in_code():
+    reply = '```json\n{"category": "sales_lead", "summary": "Wants a bot", "company": "Acme", "need": "customer support chatbot",' \
+            ' "budget_usd": 9000, "urgency": "medium", "decision_maker": true, "score": 1}\n```'
+    e = Email("m1", "Ann", "ann@acme.example", "Bot", "We need a bot.")
+    a = analyze(e, FakeLLM(reply))
+    assert a.analyzed_by == "llm" and a.company == "Acme"
+    assert a.score == 20 + 20 + 12 + 15 + 5 + 10  # the model's own "score" is ignored
+
+
+def test_llm_failure_falls_back_to_rules():
+    e = Email("m2", "Ann", "ann@acme.example", "Login not working", "I get an error when I log in.")
+    a = analyze(e, FakeLLM(LLMError("timeout")))
+    assert a.analyzed_by == "rules" and a.category == "support"
+
+
+def test_extract_json_rejects_non_json():
+    with pytest.raises(LLMError):
+        extract_json("sorry, I can't help")
+
+
+def test_pipeline_is_idempotent(tmp_path):
+    cfg = RunConfig(out_dir=tmp_path, signature="Test")
+    first = run(read_folder(INBOX), offline(), cfg)
+    second = run(read_folder(INBOX), offline(), cfg)
+    assert first.processed == 10 and first.drafts == 8  # no replies to spam or vendor pitches
+    assert second.processed == 0 and second.skipped == 10
+    rows = (tmp_path / "leads.csv").read_text().strip().splitlines()
+    assert len(rows) == 11  # header + 10, no duplicates
+    assert len(list((tmp_path / "drafts").glob("*.eml"))) == 8
+
+
+def test_real_provider_requires_model():
+    with pytest.raises(LLMError):
+        LLMClient(LLMConfig(provider="anthropic", model=""))
