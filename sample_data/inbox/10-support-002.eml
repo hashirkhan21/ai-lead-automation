@@ -1,0 +1,15 @@
+From: Daniel Kim <daniel@retailhub.example>
+To: hello@youragency.example
+Subject: Invoice is wrong for November
+Date: Mon, 07 Dec 2026 18:15:00 +0000
+Message-ID: <support-002@demo.example>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Hi,
+
+The invoice we received for November seems to be wrong, it lists 40 hours but=
+ we agreed on 30. Can someone check and send a corrected one?
+
+Daniel

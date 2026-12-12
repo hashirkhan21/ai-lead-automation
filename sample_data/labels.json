@@ -1,0 +1,12 @@
+{
+  "lead-001@demo.example": "sales_lead",
+  "lead-002@demo.example": "sales_lead",
+  "lead-003@demo.example": "sales_lead",
+  "lead-004@demo.example": "sales_lead",
+  "support-001@demo.example": "support",
+  "partner-001@demo.example": "partnership",
+  "vendor-001@demo.example": "vendor_pitch",
+  "spam-001@demo.example": "spam",
+  "lead-005@demo.example": "sales_lead",
+  "support-002@demo.example": "support"
+}
