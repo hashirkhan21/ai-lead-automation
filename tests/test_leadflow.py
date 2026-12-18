@@ -343,3 +343,18 @@ def test_columns_added_by_a_person_survive_reruns(tmp_path):
         after = {r["message_id"]: r for r in _csv.DictReader(f)}
     assert after[rows[0]["message_id"]]["status"] == "called" and after[rows[0]["message_id"]]["owner"] == "Hashir"
     assert len(after) == len(rows)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("budget is $5-10k", 5000),
+    ("somewhere between $5 to $10k", 5000),
+    ("we have about 8,000 USD", 8000),
+    ("USD 12k for the build", 12000),
+    ("we pay $40/hour, total budget $6k", 6000),
+    ("rate is $35 per hour", None),
+    ("$2k/month retainer", 2000),
+])
+def test_budget_phrasings(text, expected):
+    from leadflow.analyzer import _first_money
+
+    assert _first_money(text) == expected

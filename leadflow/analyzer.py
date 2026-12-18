@@ -44,7 +44,13 @@ _ROLE_RE = re.compile(
     r"\b(Founder|Co-?Founder|CEO|CTO|COO|Owner|Director[\w ]*|Head of [\w ]+|VP [\w ]+|(?:[A-Z][a-z]+ )?Manager|Engineer|Consultant)\b",
 )
 _DECISION_RE = re.compile(r"founder|ceo|cto|coo|owner|director|head of|vp ", re.I)
-_MONEY_RE = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|K)?(?:\s*(?:-|to|–)\s*\$?\s?(\d[\d,]*)\s*(k|K)?)?")
+_AMOUNT = r"(\d[\d,]*(?:\.\d+)?)\s*(k|K)?"
+_UPPER = r"(?:\s*(?:-|to|–)\s*(?:\$|usd\s?)?\s?(\d[\d,]*(?:\.\d+)?)\s*(k|K)?)?"
+# "$5k", "$5-10k", "USD 8,000", "8,000 USD"
+_MONEY_RE = re.compile(
+    r"(?:\$\s?|\busd\s?)" + _AMOUNT + _UPPER + r"|\b" + _AMOUNT + _UPPER + r"\s*(?:usd|dollars)\b", re.I
+)
+_RATE_RE = re.compile(r"\s*(?:/\s*|per\s+|an?\s+)(?:h|hr|hour|day)\b", re.I)
 _TIMELINE_RE = re.compile(
     r"(asap|urgent(?:ly)?|this week|next week|by (?:end of )?(?:the )?(?:month|quarter|q[1-4])|"
     r"by (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?: \d{1,2})?|"
@@ -54,13 +60,21 @@ _TIMELINE_RE = re.compile(
 
 
 def _first_money(text: str) -> int | None:
-    m = _MONEY_RE.search(text)
-    if not m:
-        return None
-    value = float(m.group(1).replace(",", ""))
-    if m.group(2):
-        value *= 1000
-    return int(value)
+    """First project budget in the text, as the lower bound of a range.
+
+    "$5-10k" is read as $5,000 (the k covers both ends), and hourly or monthly
+    rates like "$40/hour" are skipped because they are not a project budget.
+    """
+    for m in _MONEY_RE.finditer(text):
+        g = m.groups()
+        low, low_k, high, high_k = g[0:4] if g[0] else g[4:8]
+        if _RATE_RE.match(text, m.end()):
+            continue
+        value = float(low.replace(",", ""))
+        if low_k or (high_k and high and value < float(high.replace(",", ""))):
+            value *= 1000
+        return int(value)
+    return None
 
 
 def _signature_block(body: str) -> list[str]:
