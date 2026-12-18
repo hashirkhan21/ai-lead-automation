@@ -15,7 +15,9 @@ from .models import Email
 
 
 class _Text(HTMLParser):
-    BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "table"}
+    BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol",
+             "blockquote", "pre", "dt", "dd", "hr", "section", "article"}
+    CELL = {"td", "th"}   # web-form mails send fields as table rows: "<td>Name</td><td>Sam</td>"
 
     def __init__(self):
         super().__init__()
@@ -27,6 +29,8 @@ class _Text(HTMLParser):
             self._skip += 1
         elif tag in self.BLOCK:
             self.parts.append("\n")
+        elif tag in self.CELL:
+            self.parts.append(" ")
 
     def handle_endtag(self, tag):
         if tag in ("script", "style", "head") and self._skip:

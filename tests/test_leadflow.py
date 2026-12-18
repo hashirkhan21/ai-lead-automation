@@ -358,3 +358,12 @@ def test_budget_phrasings(text, expected):
     from leadflow.analyzer import _first_money
 
     assert _first_money(text) == expected
+
+
+def test_web_form_table_cells_stay_separate_words():
+    from leadflow.sources import html_to_text
+
+    html = ("<table><tr><th>Name</th><td>Sam Lee</td></tr><tr><td>Company</td><td>Acme</td></tr>"
+            "<tr><td>Budget</td><td>$8,000</td></tr></table><h5>Message</h5><p>We need a chatbot ASAP.</p>")
+    assert html_to_text(html).splitlines() == ["Name Sam Lee", "Company Acme", "Budget $8,000",
+                                               "Message", "We need a chatbot ASAP."]
