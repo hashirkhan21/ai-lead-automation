@@ -223,3 +223,23 @@ def test_progress_is_saved_when_a_run_is_interrupted(tmp_path):
         run(inbox_then_crash(), offline(), RunConfig(out_dir=tmp_path))
     assert len(json.loads((tmp_path / ".processed.json").read_text())) == 4
     assert len((tmp_path / "leads.csv").read_text().strip().splitlines()) == 5  # header + 4
+
+
+def test_sheet_cells_cannot_become_formulas(tmp_path):
+    from leadflow.sinks import LeadSheet, safe_cell
+
+    assert safe_cell('=HYPERLINK("http://x","hi")').startswith("'=")
+    assert safe_cell("+1 555") == "'+1 555" and safe_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert safe_cell("Hello") == "Hello" and safe_cell(None) == ""
+    mail = Email("m1", "=cmd|' /C calc'!A0", "a@b.com", "-2+3 quote request", "body", "")
+    a = score_lead(rule_based_analysis(mail))
+    sheet = LeadSheet(tmp_path / "leads.csv")
+    sheet.upsert(mail, a)
+    sheet.save()
+    sheet.save()  # saving twice must not stack apostrophes
+    sheet = LeadSheet(tmp_path / "leads.csv")
+    sheet.save()
+    row = LeadSheet(tmp_path / "leads.csv").rows["m1"]
+    assert row["sender_name"] == "'=cmd|' /C calc'!A0"
+    assert row["subject"] == "'-2+3 quote request"
+    assert int(row["score"]) == a.score

@@ -17,6 +17,21 @@ SHEET_COLUMNS = [
 ]
 
 
+NUMERIC_COLUMNS = {"score", "budget_usd"}
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_cell(value) -> str:
+    """Stop email text being run as a spreadsheet formula when the sheet is opened.
+
+    Subjects, names and the model's summary come from strangers' emails; a cell such as
+    ``=HYPERLINK("http://evil", "Click")`` would be live in Excel or Google Sheets.
+    A leading apostrophe makes the cell plain text and is not shown.
+    """
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(_FORMULA_START) else text
+
+
 class LeadSheet:
     """A CSV 'sheet' with upsert by message_id, so re-runs never duplicate rows.
 
@@ -61,7 +76,7 @@ class LeadSheet:
         with self.path.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows({k: v if k in NUMERIC_COLUMNS else safe_cell(v) for k, v in r.items()} for r in rows)
 
 
 def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> str:
