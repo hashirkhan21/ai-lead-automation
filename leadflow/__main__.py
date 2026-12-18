@@ -24,6 +24,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--reprocess", action="store_true", help="ignore the processed-message state")
     args = p.parse_args(argv)
 
+    if args.webhook and not args.webhook.startswith(("https://", "http://")):
+        p.error(f"--webhook must be an http(s) URL, got {args.webhook!r}")  # else every hot-lead alert fails
     if args.imap and args.inbox:
         p.error("give --inbox FOLDER or --imap, not both")
     if args.imap:
