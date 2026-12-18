@@ -1,6 +1,8 @@
 """Write a reply draft for each email that deserves one."""
 from __future__ import annotations
 
+import re
+
 from .llm import LLMClient, LLMError
 from .models import Email, LeadAnalysis
 
@@ -16,8 +18,29 @@ Write the email body only (no subject line). 80-140 words. Plain text.
 Never promise prices, dates or features. Sign off as "{signature}"."""
 
 
+_MAILBOX_NAMES = {"info", "sales", "admin", "contact", "hello", "hi", "support", "team", "office", "enquiries",
+                  "inquiries", "accounts", "billing", "website", "noreply", "mail"}
+
+
+def greeting_name(sender_name: str) -> str:
+    """First name to greet, or "there" when the display name is not a person's name.
+
+    Handles "Smith, Jane" (Outlook directory order), "JANE SMITH", quoted names, and the
+    fallback of an address's local part ("jane.smith42"), which reads badly as a greeting.
+    """
+    name = sender_name.strip().strip('"\'').strip()
+    if "," in name:
+        last, _, rest = name.partition(",")
+        name = rest.strip() or last.strip()
+    first = name.split()[0] if name.split() else ""
+    if (not first or not re.fullmatch(r"[^\W\d_][\w'-]*", first) or "@" in name
+            or first.lower() in _MAILBOX_NAMES):
+        return "there"
+    return first if not first.isupper() and not first.islower() else first.capitalize()
+
+
 def template_draft(email: Email, a: LeadAnalysis, signature: str) -> str:
-    first = email.sender_name.split()[0] if email.sender_name else "there"
+    first = greeting_name(email.sender_name)
     if a.category == "support":
         body = (
             f"Thanks for flagging this, and sorry about the trouble (\"{email.subject}\"). "

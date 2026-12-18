@@ -281,3 +281,14 @@ def test_automated_mail_is_logged_but_never_drafted_or_alerted(tmp_path, monkeyp
 class _Ok:
     def raise_for_status(self):
         return None
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("Jane Smith", "Jane"), ("Smith, Jane", "Jane"), ('"Jane Smith"', "Jane"), ("JANE SMITH", "Jane"),
+    ("jane", "Jane"), ("jane.smith42", "there"), ("info", "there"), ("Website Form", "there"), ("", "there"), ("  ", "there"),
+    ("Anne-Marie O'Neil", "Anne-Marie"), ("José García", "José"), ("12345", "there"), ("a@b.com", "there"),
+    ("McDonald, Ronald", "Ronald"), ("DeShawn Lee", "DeShawn"),
+])
+def test_greeting_name(name, expected):
+    from leadflow.drafter import greeting_name
+    assert greeting_name(name) == expected
