@@ -19,6 +19,7 @@ a webhook (Slack, Teams, Zapier, n8n) when a hot lead lands.
   The `LeadSheet` class is the one place to swap in Google Sheets, Airtable or a CRM.
   Cells that start like a formula (`=`, `+`, `-`, `@`) are saved as plain text, since subjects and names
   come from strangers' emails.
+  Columns you add yourself (status, owner, notes) are kept as you wrote them when the tool updates a row.
 - **Reply drafts**: `.eml` drafts with the right `To` (the `Reply-To` address when a contact form sent the email), `Subject` and `In-Reply-To`. Nothing is sent:
   a person reviews each draft. Spam and vendor pitches get no draft. Out-of-office replies, bounces and
   mailing-list mail (spotted from `Auto-Submitted`, `Precedence`, `List-Unsubscribe` and similar headers)

@@ -42,12 +42,16 @@ class LeadSheet:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.rows: dict[str, dict] = {}
+        self.extra_columns: list[str] = []   # columns a person added (status, owner, notes...): kept as they are
         if self.path.exists():
             with self.path.open(newline="", encoding="utf-8") as f:
-                self.rows = {r["message_id"]: r for r in csv.DictReader(f)}
+                reader = csv.DictReader(f)
+                self.extra_columns = [c for c in reader.fieldnames or [] if c and c not in SHEET_COLUMNS]
+                self.rows = {r["message_id"]: r for r in reader}
 
     def upsert(self, mail: Email, a: LeadAnalysis, draft_file: str = "") -> None:
-        self.rows[mail.message_id] = {
+        kept = {c: v for c, v in self.rows.get(mail.message_id, {}).items() if c in self.extra_columns}
+        self.rows[mail.message_id] = kept | {
             "message_id": mail.message_id,
             "received_at": mail.received_at,
             "sender_name": mail.sender_name,
@@ -74,9 +78,9 @@ class LeadSheet:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         rows = sorted(self.rows.values(), key=lambda r: -int(r["score"] or 0))
         with self.path.open("w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
+            w = csv.DictWriter(f, fieldnames=SHEET_COLUMNS + self.extra_columns, restval="", extrasaction="ignore")
             w.writeheader()
-            w.writerows({k: v if k in NUMERIC_COLUMNS else safe_cell(v) for k, v in r.items()} for r in rows)
+            w.writerows({k: v if k in NUMERIC_COLUMNS or k in self.extra_columns else safe_cell(v) for k, v in r.items()} for r in rows)
 
 
 def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> str:

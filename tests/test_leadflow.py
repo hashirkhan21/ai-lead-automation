@@ -323,3 +323,23 @@ def test_model_draft_wrapping_is_removed():
     mail = Email("m", "Sam Lee", "sam@acme.com", "Need a chatbot", "We want a chatbot.")
     body = draft_reply(mail, LeadAnalysis("sales_lead", ""), Blank(), "Hashir")
     assert body.startswith("Hi Sam,") and "Hashir" in body  # empty model output falls back to the template
+
+
+def test_columns_added_by_a_person_survive_reruns(tmp_path):
+    import csv as _csv
+    out = tmp_path / "out"
+    run(read_folder(INBOX), offline(), RunConfig(out_dir=out))
+    sheet = out / "leads.csv"
+    with sheet.open(newline="") as f:
+        rows = list(_csv.DictReader(f))
+    header = list(rows[0]) + ["status", "owner"]
+    rows[0].update(status="called", owner="Hashir")
+    with sheet.open("w", newline="") as f:
+        w = _csv.DictWriter(f, fieldnames=header, restval="")
+        w.writeheader()
+        w.writerows(rows)
+    run(read_folder(INBOX), offline(), RunConfig(out_dir=out, reprocess=True))  # every lead is rewritten
+    with sheet.open(newline="") as f:
+        after = {r["message_id"]: r for r in _csv.DictReader(f)}
+    assert after[rows[0]["message_id"]]["status"] == "called" and after[rows[0]["message_id"]]["owner"] == "Hashir"
+    assert len(after) == len(rows)
