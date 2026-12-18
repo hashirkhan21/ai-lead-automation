@@ -22,7 +22,8 @@ a webhook (Slack, Teams, Zapier, n8n) when a hot lead lands.
 - **Alerts**: hot leads are posted to any JSON webhook. If the webhook is down, the failure is logged and
   counted in the run report, and the rest of the inbox is still processed.
 - **Safe to run on a schedule**: processed message ids are stored, so a cron job or n8n trigger only
-  handles new mail.
+  handles new mail. Progress is saved every 10 emails and when a run is interrupted, and an email that
+  fails is logged and retried on the next run instead of stopping the rest.
 - **Never stalls**: if the model times out or returns bad JSON, a rule-based extractor takes over for that email.
 
 ## Architecture

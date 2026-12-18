@@ -190,3 +190,36 @@ def test_html_only_email_is_read_as_text():
     a = rule_based_analysis(mail)
     assert a.category == "sales_lead" and a.budget_usd == 6000
     assert a.contact_role == "Founder" and a.company == "Bright Dental"  # signature lines survive as lines
+
+
+def test_one_bad_email_does_not_stop_the_run_and_is_retried(tmp_path, monkeypatch):
+    import leadflow.pipeline as pl
+
+    real = pl.analyze
+    bad_id = [m.message_id for m in read_folder(INBOX)][3]
+
+    def flaky(mail, llm):
+        if mail.message_id == bad_id:
+            raise RuntimeError("boom")
+        return real(mail, llm)
+
+    monkeypatch.setattr(pl, "analyze", flaky)
+    cfg = RunConfig(out_dir=tmp_path)
+    r = run(read_folder(INBOX), offline(), cfg)
+    assert r.processed == 9 and r.failed == 1
+    monkeypatch.setattr(pl, "analyze", real)
+    again = run(read_folder(INBOX), offline(), cfg)
+    assert again.processed == 1 and again.skipped == 9  # only the failed one is picked up again
+
+
+def test_progress_is_saved_when_a_run_is_interrupted(tmp_path):
+    def inbox_then_crash():
+        for i, mail in enumerate(read_folder(INBOX)):
+            if i == 4:
+                raise KeyboardInterrupt
+            yield mail
+
+    with pytest.raises(KeyboardInterrupt):
+        run(inbox_then_crash(), offline(), RunConfig(out_dir=tmp_path))
+    assert len(json.loads((tmp_path / ".processed.json").read_text())) == 4
+    assert len((tmp_path / "leads.csv").read_text().strip().splitlines()) == 5  # header + 4
