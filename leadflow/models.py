@@ -16,6 +16,7 @@ class Email:
     received_at: str = ""
     reply_to: str = ""                # Reply-To address when it differs from From (web forms, CRMs)
     automated: str = ""               # why the mail looks machine-sent (auto-reply, bounce, list); empty if not
+    references: str = ""              # the mail's own References header, so a reply joins the same thread
 
     @property
     def reply_address(self) -> str:

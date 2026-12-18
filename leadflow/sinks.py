@@ -97,6 +97,8 @@ def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> s
     msg["To"] = mail.reply_address
     msg["Subject"] = mail.subject if mail.subject.lower().startswith("re:") else f"Re: {mail.subject}"
     msg["In-Reply-To"] = f"<{mail.message_id}>"
+    # Gmail and Outlook thread by References: the original's chain plus the mail being answered.
+    msg["References"] = f"{mail.references} <{mail.message_id}>".strip()
     msg["X-Leadflow-Status"] = "draft - review before sending"
     msg.set_content(body, cte="8bit")
     safe = "".join(c if c.isalnum() else "_" for c in mail.message_id)[:60]

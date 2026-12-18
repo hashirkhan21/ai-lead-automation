@@ -466,3 +466,20 @@ def test_a_failed_save_keeps_the_previous_sheet(tmp_path, monkeypatch):
 def test_alert_text_shows_a_hand_edited_budget_as_written(budget, shown):
     from leadflow.sinks import _alert_text
     assert f"Budget: {shown}." in _alert_text(80, "Ann", "Acme", "a chatbot", budget, "Call today")
+
+
+@pytest.mark.parametrize("refs, expected", [
+    (b"", "References: <lead-9@acme.example>"),
+    (b"References: <first@ours.example>\r\n  <second@acme.example>\r\n", 
+     "References: <first@ours.example> <second@acme.example> <lead-9@acme.example>"),
+])
+def test_drafts_carry_references_so_they_join_the_thread(tmp_path, refs, expected):
+    import email
+    raw = (b"From: Ann Lee <ann@acme.example>\r\nSubject: Chatbot quote\r\nMessage-ID: <lead-9@acme.example>\r\n"
+           + refs + b"\r\nWe are looking for help to build a chatbot. Budget $4,000.\r\n")
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "lead.eml").write_bytes(raw)
+    run(read_folder(tmp_path / "in"), offline(), RunConfig(out_dir=tmp_path / "out"))
+    draft = email.message_from_bytes(next((tmp_path / "out" / "drafts").glob("*.eml")).read_bytes())
+    assert f"References: {draft['References']}" == expected
+    assert draft["In-Reply-To"] == "<lead-9@acme.example>"

@@ -123,6 +123,7 @@ def _parse(raw: bytes, fallback_id: str) -> Email:
         received_at=iso_date(str(msg.get("Date", ""))) if msg.get("Date") else "",
         reply_to=reply_to,
         automated=automated_reason(msg, addr, reply_to),
+        references=" ".join(str(msg.get("References", "")).split()),
     )
 
 
