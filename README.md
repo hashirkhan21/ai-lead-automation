@@ -136,7 +136,11 @@ benchmark: with real mail, use the LLM backend and spot-check the sheet for the 
 GitHub Actions runs the suite on Python 3.11 and 3.13 for every push and pull request (no API keys needed).
 
 `pytest -q` covers category labels on the sample inbox, scoring bounds and reasons, budget range parsing,
-LLM JSON handling (with a fake model), fallback when the model fails, and idempotent re-runs.
+LLM JSON handling (with a fake model), fallback when the model fails, and idempotent re-runs. It also
+checks Reply-To and HTML-only mail, auto-replies and bounces getting no draft, sheet cells that look like
+formulas, columns you add to the sheet, webhook failures, checkpointing, and CLI error messages.
+`tests/test_imap.py` runs the IMAP reader against a fake server; it has not been run against a live
+mailbox in this repo.
 `tests/test_llm_client.py` fakes the HTTP layer to check the LLM client's retry rules: rate limits,
 5xx errors and timeouts are retried, a bad key fails at once.
 
