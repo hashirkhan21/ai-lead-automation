@@ -408,3 +408,15 @@ def test_failed_alerts_are_resent_on_the_next_run(tmp_path, monkeypatch):
     assert alerts.count("sent") == 3 and "failed" not in alerts
 
     assert run(read_folder(INBOX), offline(), cfg).alerts_resent == 0 and len(posted) == 3
+
+
+@pytest.mark.parametrize("header, expected", [
+    ("Mon, 07 Dec 2026 14:15:00 +0500", "2026-12-07T09:15:00Z"),
+    ("7 Dec 2026 09:15:00 -0000", "2026-12-07T09:15:00Z"),
+    ("sometime last week", "sometime last week"),
+])
+def test_received_dates_are_stored_as_utc_iso(header, expected):
+    from leadflow.sources import _parse
+
+    raw = f"From: a@b.example\r\nSubject: hi\r\nDate: {header}\r\n\r\nhello".encode()
+    assert _parse(raw, "d-1").received_at == expected

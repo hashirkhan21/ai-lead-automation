@@ -6,7 +6,8 @@ import email.policy
 import imaplib
 from datetime import date, timedelta
 import re
-from email.utils import parseaddr
+from email.utils import parseaddr, parsedate_to_datetime
+from datetime import timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterator
@@ -78,6 +79,20 @@ def automated_reason(msg, addr: str, reply_to: str = "") -> str:
     return ""
 
 
+def iso_date(header: str) -> str:
+    """RFC 2822 Date header to ISO 8601 UTC ("2026-12-07T09:15:00Z"), so the sheet sorts and filters by date.
+
+    A date with no time zone is taken as UTC; a header that cannot be read is kept as written.
+    """
+    try:
+        dt = parsedate_to_datetime(header)
+    except (TypeError, ValueError, IndexError):
+        return header.strip()
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _parse(raw: bytes, fallback_id: str) -> Email:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     name, addr = parseaddr(msg.get("From", ""))
@@ -95,7 +110,7 @@ def _parse(raw: bytes, fallback_id: str) -> Email:
         sender_email=addr.lower(),
         subject=msg.get("Subject", "").strip(),
         body=body.strip(),
-        received_at=msg.get("Date", ""),
+        received_at=iso_date(str(msg.get("Date", ""))) if msg.get("Date") else "",
         reply_to=reply_to,
         automated=automated_reason(msg, addr, reply_to),
     )
