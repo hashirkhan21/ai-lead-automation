@@ -10,7 +10,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 from datetime import timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Iterator
+from typing import Collection, Iterator
 
 from .models import Email
 
@@ -131,13 +131,29 @@ def read_folder(folder: str | Path) -> Iterator[Email]:
         yield _parse(path.read_bytes(), path.stem)
 
 
+def _message_ids(conn, uids: list[bytes]) -> dict[bytes, str]:
+    """UID -> message id as _parse would give it, from the Message-ID headers alone."""
+    _, parts = conn.uid("FETCH", b",".join(uids), "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+    ids = {}
+    for p in parts or []:
+        if isinstance(p, tuple) and (m := re.search(rb"UID (\d+)", p[0])):
+            header = email.message_from_bytes(p[1], policy=email.policy.default).get("Message-ID")
+            ids[m.group(1)] = str(header).strip("<>") if header else f"imap-uid-{m.group(1).decode()}"
+    return ids
+
+
 def read_imap(host: str, user: str, password: str, mailbox: str = "INBOX", limit: int = 50,
-              since_days: int = 7, port: int = 993, timeout: float = 30) -> Iterator[Email]:
+              since_days: int = 7, port: int = 993, timeout: float = 30,
+              skip_ids: Collection[str] = ()) -> Iterator[Email]:
     """Read the last ``since_days`` of mail over IMAP, read-only (nothing is marked as read).
 
     It does not search only UNSEEN: a lead someone already opened on their phone would never be
     triaged. Mail handled in an earlier run is skipped by the pipeline's processed-id state instead.
     UIDs are used, so the fallback id of a message without a Message-ID stays the same between runs.
+
+    ``skip_ids`` are message ids already processed. Their Message-ID headers are read first (one small
+    request), so ``limit`` counts only new mail: on a busy inbox the newest 50 messages may all be done
+    already, and without this the older new ones would never be read.
     """
     since = (date.today() - timedelta(days=since_days)).strftime("%d-%b-%Y")
     conn = imaplib.IMAP4_SSL(host, port, timeout=timeout)
@@ -147,7 +163,11 @@ def read_imap(host: str, user: str, password: str, mailbox: str = "INBOX", limit
         if status != "OK":
             raise imaplib.IMAP4.error(f"mailbox {mailbox!r} not found")
         _, data = conn.uid("SEARCH", None, "SINCE", since)
-        uids = data[0].split()[-limit:] if data and data[0] else []
+        uids = data[0].split() if data and data[0] else []
+        if skip_ids and uids:
+            ids = _message_ids(conn, uids)
+            uids = [u for u in uids if ids.get(u, f"imap-uid-{u.decode()}") not in skip_ids]
+        uids = uids[-limit:]
         for uid in uids:
             _, parts = conn.uid("FETCH", uid, "(BODY.PEEK[])")
             raw = next((p[1] for p in parts if isinstance(p, tuple)), None)

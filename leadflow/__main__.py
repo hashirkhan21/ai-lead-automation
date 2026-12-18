@@ -9,7 +9,7 @@ import ssl
 from pathlib import Path
 
 from .llm import LLMClient, LLMError
-from .pipeline import RunConfig, run
+from .pipeline import RunConfig, processed_ids, run
 from .sources import read_folder, read_imap
 
 
@@ -37,7 +37,8 @@ def main(argv: list[str] | None = None) -> None:
                 p.error(f"{var} must be a whole number of 1 or more")
         emails = read_imap(os.environ["IMAP_HOST"], os.environ["IMAP_USER"], os.environ["IMAP_PASSWORD"],
                            mailbox=os.getenv("IMAP_MAILBOX", "INBOX"), since_days=int(os.getenv("IMAP_SINCE_DAYS", "7")),
-                           port=int(os.getenv("IMAP_PORT", "993")))
+                           port=int(os.getenv("IMAP_PORT", "993")),
+                           skip_ids=set() if args.reprocess else processed_ids(args.out))
     elif args.inbox:
         if not Path(args.inbox).is_dir():
             p.error(f"--inbox {args.inbox!r} is not a folder")

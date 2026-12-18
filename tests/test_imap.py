@@ -29,6 +29,12 @@ class FakeIMAP:
         self.calls.append(("uid", command) + args)
         if command == "SEARCH":
             return "OK", [b" ".join(self.mail)]
+        if "HEADER.FIELDS" in args[1]:  # Message-ID headers for a comma-separated set of UIDs
+            out = []
+            for uid in args[0].split(b","):
+                header = b"".join(l + b"\r\n" for l in self.mail[uid].split(b"\r\n") if l.lower().startswith(b"message-id:"))
+                out += [(b"1 (UID " + uid + b" BODY[HEADER.FIELDS (MESSAGE-ID)] {40}", header + b"\r\n"), b")"]
+            return "OK", out
         return "OK", [(b"1 (UID " + args[0] + b" BODY[] {99}", self.mail[args[0]]), b")"]
 
     def logout(self):
@@ -78,3 +84,22 @@ def test_cli_reports_mailbox_errors_without_a_traceback(fake, monkeypatch, tmp_p
     with pytest.raises(SystemExit):
         main(["--imap", "--out", str(tmp_path)])
     assert "IMAP_SINCE_DAYS must be a whole number" in capsys.readouterr().err
+
+
+def test_limit_counts_only_mail_not_processed_before(fake, monkeypatch):
+    def mail(n):
+        return f"From: p{n}@x.example\r\nSubject: s{n}\r\nMessage-ID: <m{n}@x.example>\r\n\r\nbody {n}\r\n".encode()
+
+    orig_init = FakeIMAP.__init__
+
+    def five(self, *a, **k):
+        orig_init(self, *a, **k)
+        self.mail = {str(n).encode(): mail(n) for n in range(1, 6)}
+        self.mail[b"6"] = NO_ID
+
+    monkeypatch.setattr(FakeIMAP, "__init__", five)
+    done = {"m4@x.example", "m5@x.example", "imap-uid-6"}  # the newest three were handled in an earlier run
+    got = [m.message_id for m in read_imap("imap.example.com", "me", "pw", limit=2, skip_ids=done)]
+    assert got == ["m2@x.example", "m3@x.example"]
+    fetched = [c[2] for c in fake.instances[0].calls if c[:2] == ("uid", "FETCH") and "HEADER" not in c[3]]
+    assert fetched == [b"2", b"3"]  # full bodies only for the new mail

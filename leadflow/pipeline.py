@@ -40,12 +40,18 @@ class RunReport:
     seconds: float = 0.0
 
 
+def processed_ids(out_dir: str | Path) -> set[str]:
+    """Message ids handled by earlier runs into this output folder."""
+    path = Path(out_dir) / ".processed.json"
+    return set(json.loads(path.read_text())) if path.exists() else set()
+
+
 def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
     t0 = time.perf_counter()
     out = Path(cfg.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     state_path = out / ".processed.json"
-    seen: set[str] = set(json.loads(state_path.read_text())) if state_path.exists() and not cfg.reprocess else set()
+    seen: set[str] = processed_ids(out) if not cfg.reprocess else set()
     sheet = LeadSheet(out / "leads.csv")
     report = RunReport()
 

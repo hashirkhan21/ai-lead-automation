@@ -79,7 +79,8 @@ python -m leadflow --inbox sample_data/inbox --out output --webhook https://hook
 
 For a live mailbox: set `IMAP_HOST`, `IMAP_USER`, `IMAP_PASSWORD` (use an app password) and run with `--imap`.
 It reads the last `IMAP_SINCE_DAYS` (default 7) days, including mail someone has already opened, and skips
-anything handled in an earlier run. The IMAP path is tested against a fake server, not a live mailbox.
+anything handled in an earlier run. Each run reads up to 50 new messages, newest first, so a backlog is
+worked through over the next runs. The IMAP path is tested against a fake server, not a live mailbox.
 Run it from cron, GitHub Actions or an n8n "Execute Command" node every few minutes.
 
 ## Sample output
