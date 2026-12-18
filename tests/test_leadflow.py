@@ -494,3 +494,13 @@ def test_two_emails_whose_ids_look_alike_get_separate_drafts(tmp_path):
     second = write_draft(tmp_path, b, "draft for Bo", "me@agency.example")
     assert first != second and "draft for Ann" in (tmp_path / first).read_text()
     assert write_draft(tmp_path, a, "new draft for Ann", "me@agency.example") == first  # a re-draft replaces its own
+
+
+@pytest.mark.parametrize("sender, company", [
+    ("ann@icloud.com", ""), ("ann@proton.me", ""), ("ann@yahoo.co.uk", ""), ("ann@hotmail.fr", ""),
+    ("ann@outlook.com.au", ""), ("ann@acme-labs.example", "Acme Labs"),
+    ("ann@outlookanalytics.com", "Outlookanalytics"), ("ann@live.acme.com", "Live"),
+])
+def test_free_mail_domains_are_not_taken_as_the_company(sender, company):
+    e = Email("fm", "Ann", sender, "Chatbot quote", "We are looking for help to build a chatbot.")
+    assert rule_based_analysis(e).company == company

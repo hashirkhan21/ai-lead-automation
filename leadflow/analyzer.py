@@ -83,6 +83,25 @@ def _signature_block(body: str) -> list[str]:
     return lines[-4:]
 
 
+# Free mail providers: the domain says nothing about the sender's company ("Icloud" is not a client).
+PERSONAL_DOMAINS = {
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com",
+    "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "pm.me", "gmx.com", "gmx.net",
+    "gmx.de", "web.de", "mail.com", "zoho.com", "yandex.com", "yandex.ru", "mail.ru", "qq.com", "163.com",
+    "fastmail.com", "hey.com", "tutanota.com",
+}
+
+
+def is_personal_domain(domain: str) -> bool:
+    """True for free mail, including country variants such as yahoo.co.uk, hotmail.fr or outlook.com.au."""
+    domain = domain.lower()
+    if domain in PERSONAL_DOMAINS:
+        return True
+    provider, _, rest = domain.partition(".")
+    return (provider in {"gmail", "yahoo", "hotmail", "outlook", "live", "gmx", "yandex"}
+            and re.fullmatch(r"(?:co\.|com\.)?[a-z]{2}", rest) is not None)
+
+
 def rule_based_analysis(email: Email) -> LeadAnalysis:
     text = f"{email.subject}\n{email.body}"
     low = text.lower()
@@ -102,7 +121,7 @@ def rule_based_analysis(email: Email) -> LeadAnalysis:
             rest = re.split(r",|@| at | - | \| ", line[m.end():], maxsplit=1)
             if len(rest) > 1 and rest[1].strip():
                 company = rest[1].strip()
-    if not company and email.domain and email.domain not in {"gmail.com", "outlook.com", "yahoo.com", "hotmail.com"}:
+    if not company and email.domain and not is_personal_domain(email.domain):
         company = email.domain.split(".")[0].replace("-", " ").title()
 
     tl = _TIMELINE_RE.search(text)
