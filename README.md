@@ -49,7 +49,7 @@ flowchart LR
 
 | Module | Role |
 | --- | --- |
-| `leadflow/sources.py` | Reads `.eml` files or unseen IMAP mail (read-only, does not mark as read) |
+| `leadflow/sources.py` | Reads `.eml` files or the last 7 days of IMAP mail (read-only, does not mark as read) |
 | `leadflow/llm.py` | One client for Anthropic, any OpenAI-compatible API (OpenAI, Groq, Ollama, vLLM) or offline |
 | `leadflow/analyzer.py` | Prompt, JSON validation, rule-based fallback, scoring |
 | `leadflow/drafter.py` | Reply drafts (LLM, or templates in offline mode) |
@@ -76,6 +76,8 @@ python -m leadflow --inbox sample_data/inbox --out output --webhook https://hook
 ```
 
 For a live mailbox: set `IMAP_HOST`, `IMAP_USER`, `IMAP_PASSWORD` (use an app password) and run with `--imap`.
+It reads the last `IMAP_SINCE_DAYS` (default 7) days, including mail someone has already opened, and skips
+anything handled in an earlier run. The IMAP path is tested against a fake server, not a live mailbox.
 Run it from cron, GitHub Actions or an n8n "Execute Command" node every few minutes.
 
 ## Sample output

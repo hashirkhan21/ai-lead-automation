@@ -4,6 +4,7 @@ from __future__ import annotations
 import email
 import email.policy
 import imaplib
+from datetime import date, timedelta
 import re
 from email.utils import parseaddr
 from html.parser import HTMLParser
@@ -101,16 +102,30 @@ def read_folder(folder: str | Path) -> Iterator[Email]:
         yield _parse(path.read_bytes(), path.stem)
 
 
-def read_imap(host: str, user: str, password: str, mailbox: str = "INBOX", limit: int = 50) -> Iterator[Email]:
-    """Read unseen messages over IMAP (read-only; does not mark them as read)."""
-    conn = imaplib.IMAP4_SSL(host)
+def read_imap(host: str, user: str, password: str, mailbox: str = "INBOX", limit: int = 50,
+              since_days: int = 7, port: int = 993, timeout: float = 30) -> Iterator[Email]:
+    """Read the last ``since_days`` of mail over IMAP, read-only (nothing is marked as read).
+
+    It does not search only UNSEEN: a lead someone already opened on their phone would never be
+    triaged. Mail handled in an earlier run is skipped by the pipeline's processed-id state instead.
+    UIDs are used, so the fallback id of a message without a Message-ID stays the same between runs.
+    """
+    since = (date.today() - timedelta(days=since_days)).strftime("%d-%b-%Y")
+    conn = imaplib.IMAP4_SSL(host, port, timeout=timeout)
     try:
         conn.login(user, password)
-        conn.select(mailbox, readonly=True)
-        _, data = conn.search(None, "UNSEEN")
-        ids = data[0].split()[-limit:]
-        for num in ids:
-            _, parts = conn.fetch(num, "(BODY.PEEK[])")
-            yield _parse(parts[0][1], num.decode())
+        status, _ = conn.select(mailbox, readonly=True)
+        if status != "OK":
+            raise imaplib.IMAP4.error(f"mailbox {mailbox!r} not found")
+        _, data = conn.uid("SEARCH", None, "SINCE", since)
+        uids = data[0].split()[-limit:] if data and data[0] else []
+        for uid in uids:
+            _, parts = conn.uid("FETCH", uid, "(BODY.PEEK[])")
+            raw = next((p[1] for p in parts if isinstance(p, tuple)), None)
+            if raw:
+                yield _parse(raw, f"imap-uid-{uid.decode()}")
     finally:
-        conn.logout()
+        try:
+            conn.logout()
+        except (imaplib.IMAP4.error, OSError):
+            pass

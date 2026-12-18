@@ -27,7 +27,9 @@ def main(argv: list[str] | None = None) -> None:
         missing = [v for v in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD") if not os.getenv(v)]
         if missing:
             p.error(f"--imap needs {', '.join(missing)} set (see .env.example)")
-        emails = read_imap(os.environ["IMAP_HOST"], os.environ["IMAP_USER"], os.environ["IMAP_PASSWORD"])
+        emails = read_imap(os.environ["IMAP_HOST"], os.environ["IMAP_USER"], os.environ["IMAP_PASSWORD"],
+                           mailbox=os.getenv("IMAP_MAILBOX", "INBOX"), since_days=int(os.getenv("IMAP_SINCE_DAYS", "7")),
+                           port=int(os.getenv("IMAP_PORT", "993")))
     elif args.inbox:
         if not Path(args.inbox).is_dir():
             p.error(f"--inbox {args.inbox!r} is not a folder")
