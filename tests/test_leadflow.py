@@ -117,3 +117,21 @@ def test_webhook_alert_success_is_counted(tmp_path, monkeypatch):
     monkeypatch.setattr(httpx, "post", ok)
     r = run(read_folder(INBOX), offline(), RunConfig(out_dir=tmp_path, webhook_url="https://hooks.example/lead"))
     assert r.alerts == 3 and r.alerts_failed == 0
+
+
+def test_loosely_typed_model_output_is_normalised():
+    reply = ('{"category": "Sales Lead", "summary": null, "company": null, "need": "lead scoring pipeline", '
+             '"budget_usd": "$12k", "urgency": "High", "decision_maker": "false"}')
+    a = analyze(Email("m3", "Bo", "bo@x.example", "Leads", "..."), FakeLLM(reply))
+    assert a.category == "sales_lead" and a.urgency == "high"
+    assert a.decision_maker is False  # the string "false" must not count as a decision maker
+    assert a.budget_usd == 12000 and a.company == "" and a.summary == ""
+    assert not any("decision maker" in r for r in a.score_reasons)
+
+
+@pytest.mark.parametrize("raw, expected", [
+    (15000, 15000), (7500.0, 7500), ("8000", 8000), ("$5,500", 5500), ("3.5k", 3500),
+    ("not stated", None), ("", None), (-1, None), (True, None), (None, None),
+])
+def test_budget_values_from_a_model(raw, expected):
+    assert LeadAnalysis(category="sales_lead", summary="", budget_usd=raw).validate().budget_usd == expected
