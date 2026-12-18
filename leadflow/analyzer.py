@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 
+from .drafter import subject_topic
 from .llm import LLMClient, LLMError
 from .models import CATEGORIES, Email, LeadAnalysis
 
@@ -117,7 +118,7 @@ def rule_based_analysis(email: Email) -> LeadAnalysis:
         summary=first_sentence[:160],
         company=company,
         contact_role=role,
-        need=email.subject[:80],
+        need=subject_topic(email.subject)[:80],
         budget_usd=_first_money(text),
         timeline=timeline,
         urgency=urgency,

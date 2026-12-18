@@ -429,3 +429,10 @@ def test_mail_with_an_unknown_charset_is_still_read():
            b"We are looking for help to build a chatbot, budget $5k.")
     mail = _parse(raw, "cs-1")
     assert "budget $5k" in mail.body and rule_based_analysis(mail).budget_usd == 5000
+
+
+def test_reply_prefixes_do_not_count_toward_the_need_or_its_scope_points():
+    e = Email("re1", "Ann", "ann@acme.example", "RE: Fwd: chatbot quote", "Looking for a quote on a chatbot.")
+    a = score_lead(rule_based_analysis(e))
+    assert a.need == "chatbot quote"
+    assert not any("clear scope" in r for r in a.score_reasons)
