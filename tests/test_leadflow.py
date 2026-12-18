@@ -483,3 +483,13 @@ def test_drafts_carry_references_so_they_join_the_thread(tmp_path, refs, expecte
     draft = email.message_from_bytes(next((tmp_path / "out" / "drafts").glob("*.eml")).read_bytes())
     assert f"References: {draft['References']}" == expected
     assert draft["In-Reply-To"] == "<lead-9@acme.example>"
+
+
+def test_two_emails_whose_ids_look_alike_get_separate_drafts(tmp_path):
+    from leadflow.sinks import write_draft
+    a = Email("lead.1@acme.example", "Ann", "ann@acme.example", "Quote", "Hi")
+    b = Email("lead_1@acme.example", "Bo", "bo@other.example", "Quote", "Hi")
+    first = write_draft(tmp_path, a, "draft for Ann", "me@agency.example")
+    second = write_draft(tmp_path, b, "draft for Bo", "me@agency.example")
+    assert first != second and "draft for Ann" in (tmp_path / first).read_text()
+    assert write_draft(tmp_path, a, "new draft for Ann", "me@agency.example") == first  # a re-draft replaces its own

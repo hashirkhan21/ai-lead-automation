@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import csv
+import email
+import hashlib
 import json
 import os
 from email.message import EmailMessage
@@ -103,8 +105,17 @@ def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> s
     msg.set_content(body, cte="8bit")
     safe = "".join(c if c.isalnum() else "_" for c in mail.message_id)[:60]
     path = folder / f"{safe}.eml"
+    if path.exists() and not _draft_answers(path, mail.message_id):
+        # Another email's draft got the same name ("a.b@x" and "a_b@x", or a shared 60-character start):
+        # give this one its own name instead of overwriting a draft someone may be about to send.
+        path = folder / f"{safe}_{hashlib.sha1(mail.message_id.encode()).hexdigest()[:8]}.eml"
     path.write_bytes(bytes(msg))
     return path.name
+
+
+def _draft_answers(path: Path, message_id: str) -> bool:
+    with path.open("rb") as f:
+        return email.message_from_binary_file(f).get("In-Reply-To", "").strip() == f"<{message_id}>"
 
 
 def _alert_text(score, name: str, company: str, need: str, budget, next_action: str) -> str:
