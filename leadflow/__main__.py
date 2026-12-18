@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> None:
     except (imaplib.IMAP4.error, ConnectionError, TimeoutError, socket.gaierror, ssl.SSLError) as exc:
         # wrong password, unknown host, refused or timed-out connection
         p.exit(1, f"leadflow: could not read the mailbox: {exc}\n"
-                  "Nothing new was processed; the sheet keeps everything handled so far.\n")
+                  "Mail handled before the error is saved in the sheet; the rest is read on the next run.\n")
     print(
         f"\nprocessed {r.processed}, skipped {r.skipped} already seen, {r.drafts} drafts, {r.alerts} alerts"
         f"{f' ({r.alerts_failed} failed)' if r.alerts_failed else ''}"
