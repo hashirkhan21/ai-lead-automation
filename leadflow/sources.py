@@ -93,11 +93,21 @@ def iso_date(header: str) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _content(part) -> str:
+    """Body text; a charset Python does not know (a typo, or a rare legacy one) falls back to UTF-8
+    with replacement characters rather than failing the mail on every run."""
+    try:
+        return part.get_content()
+    except LookupError:
+        data = part.get_payload(decode=True) or b""
+        return data.decode("utf-8", errors="replace")
+
+
 def _parse(raw: bytes, fallback_id: str) -> Email:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     name, addr = parseaddr(msg.get("From", ""))
     part = msg.get_body(preferencelist=("plain", "html"))
-    body = part.get_content() if part else ""
+    body = _content(part) if part else ""
     if part is not None and part.get_content_type() == "text/html":
         body = html_to_text(body)  # HTML-only mail (many web forms, Outlook) would otherwise be scored on tags
     reply_name, reply_to = parseaddr(msg.get("Reply-To", ""))

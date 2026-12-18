@@ -420,3 +420,12 @@ def test_received_dates_are_stored_as_utc_iso(header, expected):
 
     raw = f"From: a@b.example\r\nSubject: hi\r\nDate: {header}\r\n\r\nhello".encode()
     assert _parse(raw, "d-1").received_at == expected
+
+
+def test_mail_with_an_unknown_charset_is_still_read():
+    from leadflow.sources import _parse
+
+    raw = (b"From: Sam <sam@acme.example>\r\nSubject: Chatbot\r\nContent-Type: text/plain; charset=x-unknown-8\r\n\r\n"
+           b"We are looking for help to build a chatbot, budget $5k.")
+    mail = _parse(raw, "cs-1")
+    assert "budget $5k" in mail.body and rule_based_analysis(mail).budget_usd == 5000
