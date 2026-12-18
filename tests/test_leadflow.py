@@ -166,6 +166,7 @@ def test_drafts_go_to_the_reply_to_address(tmp_path):
     (tmp_path / "in" / "form.eml").write_bytes(raw)
     mail = next(read_folder(tmp_path / "in"))
     assert mail.reply_to == "lena@foxdesign.example" and mail.reply_address == "lena@foxdesign.example"
+    assert mail.automated == ""  # a no-reply sender with a person in Reply-To is still a person's message
     run([mail], offline(), RunConfig(out_dir=tmp_path / "out"))
     draft = next((tmp_path / "out" / "drafts").glob("*.eml")).read_text()
     assert "To: lena@foxdesign.example" in draft and "Hi Lena," in draft
@@ -243,3 +244,40 @@ def test_sheet_cells_cannot_become_formulas(tmp_path):
     assert row["sender_name"] == "'=cmd|' /C calc'!A0"
     assert row["subject"] == "'-2+3 quote request"
     assert int(row["score"]) == a.score
+
+
+AUTO_MAILS = {
+    "ooo.eml": "From: Dana <dana@acme.com>\nSubject: Automatic reply: Website project\nAuto-Submitted: auto-replied\n"
+               "Message-ID: <ooo@acme.com>\n\nI am out of office until Monday. We need a chatbot, budget $9k.\n",
+    "bounce.eml": "From: MAILER-DAEMON@mail.example.com\nSubject: Undeliverable: Re: your quote\nMessage-ID: <b@x>\n\n"
+                  "Delivery failed.\n",
+    "news.eml": "From: Weekly <news@tools.example>\nSubject: Build faster with our platform\nList-Unsubscribe: <mailto:u@x>\n"
+                "Message-ID: <n@x>\n\nWe help you build and automate. Budget friendly!\n",
+    "person.eml": "From: Sam <sam@acme.com>\nSubject: Need a quote\nMessage-ID: <p@acme.com>\n\n"
+                  "We are looking for help to build a chatbot, budget $8k, ASAP.\n\nSam\nCEO, Acme\n",
+}
+
+
+def test_automated_mail_is_logged_but_never_drafted_or_alerted(tmp_path, monkeypatch):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    for name, text in AUTO_MAILS.items():
+        (inbox / name).write_text(text)
+    mails = {m.message_id: m for m in read_folder(inbox)}
+    assert mails["ooo@acme.com"].automated.startswith("Auto-Submitted")
+    assert mails["b@x"].automated and mails["n@x"].automated == "mailing list"
+    assert mails["p@acme.com"].automated == ""
+
+    posted = []
+    monkeypatch.setattr("leadflow.sinks.httpx.post", lambda *a, **k: posted.append(k) or _Ok())
+    report = run(read_folder(inbox), LLMClient(LLMConfig(provider="offline")),
+                 RunConfig(tmp_path / "out", webhook_url="https://hooks.example/x"))
+    assert report.processed == 4 and report.automated == 3 and report.drafts == 1
+    drafts = [p.name for p in (tmp_path / "out" / "drafts").iterdir()]
+    assert drafts == ["p_acme_com.eml"]
+    assert len(posted) <= 1  # only the real lead can alert
+
+
+class _Ok:
+    def raise_for_status(self):
+        return None

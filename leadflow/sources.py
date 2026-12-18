@@ -4,6 +4,7 @@ from __future__ import annotations
 import email
 import email.policy
 import imaplib
+import re
 from email.utils import parseaddr
 from html.parser import HTMLParser
 from pathlib import Path
@@ -44,6 +45,34 @@ def html_to_text(html: str) -> str:
     return "\n".join(l for l in lines if l)
 
 
+# Only bounce senders: a no-reply address alone is not enough (web forms and spam use them too).
+_ROBOT_SENDERS = ("mailer-daemon@", "postmaster@")
+_AUTO_SUBJECT = re.compile(r"^(automatic reply|auto(?:matic)?[- ]?reply|out of (?:the )?office|undeliverable|"
+                           r"delivery status notification|mail delivery (?:failed|subsystem))\b", re.I)
+
+
+def automated_reason(msg, addr: str, reply_to: str = "") -> str:
+    """Name the sign that a message was sent by a machine, or return "" for a person's mail.
+
+    Replying to an out-of-office or a bounce can start a mail loop, and newsletters are not leads,
+    so these are logged but never drafted to or alerted on.
+    """
+    auto = str(msg.get("Auto-Submitted", "")).strip().lower()
+    if auto and auto != "no":
+        return f"Auto-Submitted: {auto}"
+    if msg.get("X-Autoreply") or msg.get("X-Autorespond"):
+        return "auto-reply header"
+    if str(msg.get("Precedence", "")).strip().lower() in ("bulk", "junk", "list", "auto_reply"):
+        return f"Precedence: {str(msg.get('Precedence')).strip().lower()}"
+    if msg.get("List-Unsubscribe") or msg.get("List-Id"):
+        return "mailing list"
+    if addr.lower().startswith(_ROBOT_SENDERS) and not reply_to:
+        return "bounce from a mail server"
+    if _AUTO_SUBJECT.match(str(msg.get("Subject", "")).strip()):
+        return "auto-reply or bounce subject"
+    return ""
+
+
 def _parse(raw: bytes, fallback_id: str) -> Email:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     name, addr = parseaddr(msg.get("From", ""))
@@ -63,6 +92,7 @@ def _parse(raw: bytes, fallback_id: str) -> Email:
         body=body.strip(),
         received_at=msg.get("Date", ""),
         reply_to=reply_to,
+        automated=automated_reason(msg, addr, reply_to),
     )
 
 

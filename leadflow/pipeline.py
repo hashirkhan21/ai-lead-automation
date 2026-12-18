@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
-from .analyzer import analyze
+from .analyzer import analyze, score_lead
 from .drafter import draft_reply
 from .llm import LLMClient
-from .models import Email
+from .models import Email, LeadAnalysis
 from .sinks import LeadSheet, notify_webhook, write_draft
 
 
@@ -33,6 +33,7 @@ class RunReport:
     alerts: int = 0
     alerts_failed: int = 0
     failed: int = 0
+    automated: int = 0               # auto-replies, bounces and list mail: logged only
     by_category: Counter = field(default_factory=Counter)
     by_priority: Counter = field(default_factory=Counter)
     seconds: float = 0.0
@@ -57,9 +58,15 @@ def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
                 report.skipped += 1
                 continue
             try:
-                a = analyze(mail, llm)
                 draft_file = ""
-                body = draft_reply(mail, a, llm, cfg.signature)
+                if mail.automated:  # logged, but no model call, no draft and no alert
+                    a = score_lead(LeadAnalysis("other", f"Automated message ({mail.automated})", analyzed_by="headers"))
+                    a.next_action = "No reply: automated message"
+                    report.automated += 1
+                    body = None
+                else:
+                    a = analyze(mail, llm)
+                    body = draft_reply(mail, a, llm, cfg.signature)
                 if body:
                     draft_file = write_draft(out / "drafts", mail, body, cfg.from_addr)
                     report.drafts += 1

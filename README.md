@@ -20,7 +20,9 @@ a webhook (Slack, Teams, Zapier, n8n) when a hot lead lands.
   Cells that start like a formula (`=`, `+`, `-`, `@`) are saved as plain text, since subjects and names
   come from strangers' emails.
 - **Reply drafts**: `.eml` drafts with the right `To` (the `Reply-To` address when a contact form sent the email), `Subject` and `In-Reply-To`. Nothing is sent:
-  a person reviews each draft. Spam and vendor pitches get no draft.
+  a person reviews each draft. Spam and vendor pitches get no draft. Out-of-office replies, bounces and
+  mailing-list mail (spotted from `Auto-Submitted`, `Precedence`, `List-Unsubscribe` and similar headers)
+  are logged without a model call, a draft or an alert, so the tool never answers a robot.
 - **Alerts**: hot leads are posted to any JSON webhook. If the webhook is down, the failure is logged and
   counted in the run report, and the rest of the inbox is still processed.
 - **Safe to run on a schedule**: processed message ids are stored, so a cron job or n8n trigger only
