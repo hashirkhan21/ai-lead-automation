@@ -40,18 +40,36 @@ def greeting_name(sender_name: str) -> str:
     return first if not first.isupper() and not first.islower() else first.capitalize()
 
 
+_REPLY_PREFIX = re.compile(r"^\s*(?:(?:re|fwd?|aw|wg|sv|antw)\s*(?:\[\d+\])?\s*:\s*)+", re.I)
+
+
+def subject_topic(subject: str) -> str:
+    """The subject without "Re:"/"Fwd:" prefixes, for quoting back in a reply; "" if nothing is left."""
+    return " ".join(_REPLY_PREFIX.sub("", subject).split())
+
+
+def _about(subject: str) -> str:
+    topic = subject_topic(subject)
+    return f' about "{topic}"' if topic else ""
+
+
+def _with(subject: str) -> str:
+    topic = subject_topic(subject)
+    return f' with "{topic}"' if topic else ""
+
+
 def template_draft(email: Email, a: LeadAnalysis, signature: str) -> str:
     first = greeting_name(email.sender_name)
     if a.category == "support":
         body = (
-            f"Thanks for flagging this, and sorry about the trouble (\"{email.subject}\"). "
+            f"Thanks for flagging this, and sorry about the trouble{_with(email.subject)}. "
             "Our support team has your message and will look into it today. If you can, reply with a screenshot "
             "and the time it happened, which will help us find the cause faster."
         )
     elif a.category == "partnership":
         body = "Thanks for reaching out about working together. I've passed this to our founder, who will review it and reply this week."
     elif a.category != "sales_lead":  # "other": not a request for our services, so no sales questions
-        body = f"Thanks for your email about \"{email.subject}\". I'll read it properly and get back to you shortly."
+        body = f"Thanks for your email{_about(email.subject)}. I'll read it properly and get back to you shortly."
     else:
         questions = []
         if a.budget_usd is None:
@@ -61,7 +79,7 @@ def template_draft(email: Email, a: LeadAnalysis, signature: str) -> str:
         questions.append("Which tools and data sources does your team use today?")
         qs = "\n".join(f"- {q}" for q in questions[:3])
         body = (
-            f"Thanks for your message about \"{email.subject}\". This is the kind of work we do, "
+            f"Thanks for your message{_about(email.subject)}. This is the kind of work we do, "
             f"and I'd like to understand it a little better before suggesting an approach:\n\n{qs}\n\n"
             "If it's easier, I'm happy to jump on a 20-minute call this week."
         )

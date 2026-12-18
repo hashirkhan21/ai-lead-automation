@@ -367,3 +367,16 @@ def test_web_form_table_cells_stay_separate_words():
             "<tr><td>Budget</td><td>$8,000</td></tr></table><h5>Message</h5><p>We need a chatbot ASAP.</p>")
     assert html_to_text(html).splitlines() == ["Name Sam Lee", "Company Acme", "Budget $8,000",
                                                "Message", "We need a chatbot ASAP."]
+
+
+def test_drafts_quote_the_subject_without_reply_prefixes():
+    from leadflow.drafter import template_draft
+
+    lead = score_lead(LeadAnalysis(category="sales_lead", summary="", need="build a chatbot for us"))
+    mail = Email(message_id="m1", sender_name="Sam Lee", sender_email="sam@acme.com",
+                 subject="RE: Fwd: Chatbot quote", body="")
+    assert 'your message about "Chatbot quote".' in template_draft(mail, lead, "Hashir")
+
+    mail.subject = "Re:"
+    draft = template_draft(mail, LeadAnalysis(category="other", summary=""), "Hashir")
+    assert "Thanks for your email. I'll read it" in draft and '""' not in draft
