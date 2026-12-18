@@ -68,6 +68,22 @@ def template_draft(email: Email, a: LeadAnalysis, signature: str) -> str:
     return f"Hi {first},\n\n{body}\n\nBest,\n{signature}"
 
 
+def clean_model_draft(text: str) -> str:
+    """Strip what models add around a reply body: a "Here's a draft:" lead-in, a ``` fence, a "Subject:" line."""
+    lead_in = re.compile(r"(?i)^\s*(here'?s|here is|sure|certainly)\b.*\b(draft|reply|email)\b.*:\s*$")
+    lines = text.strip().splitlines()
+    while lines and (not lines[0].strip() or lead_in.match(lines[0])):
+        lines.pop(0)
+    t = "\n".join(lines).strip()
+    fence = re.fullmatch(r"```[\w-]*\s*\n?(.*?)\n?```", t, re.S)
+    if fence:
+        t = fence.group(1).strip()
+    lines = t.splitlines()
+    while lines and (not lines[0].strip() or re.match(r"(?i)^\s*subject\s*:", lines[0])):
+        lines.pop(0)
+    return "\n".join(lines).strip()
+
+
 def draft_reply(email: Email, a: LeadAnalysis, llm: LLMClient, signature: str) -> str | None:
     if a.category in NO_REPLY:
         return None
@@ -77,7 +93,10 @@ def draft_reply(email: Email, a: LeadAnalysis, llm: LLMClient, signature: str) -
                 f"From: {email.sender_name}\nSubject: {email.subject}\n\n{email.body[:4000]}\n\n"
                 f"Triage: category={a.category}, need={a.need!r}, budget={a.budget_usd}, timeline={a.timeline!r}"
             )
-            return llm.complete(SYSTEM_PROMPT.format(signature=signature), ctx, max_tokens=400).strip()
+            body = clean_model_draft(llm.complete(SYSTEM_PROMPT.format(signature=signature), ctx, max_tokens=400))
+            if len(body) >= 20:
+                return body
+            print(f"  ! LLM draft for {email.message_id} was empty, using template")
         except LLMError as exc:
             print(f"  ! LLM draft failed for {email.message_id}, using template: {exc}")
     return template_draft(email, a, signature)

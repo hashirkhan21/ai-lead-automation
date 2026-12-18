@@ -301,3 +301,24 @@ def test_non_lead_mail_gets_no_sales_pitch():
     assert "budget" not in other.lower() and "kind of work we do" not in other and other.startswith("Hi Ravi,")
     lead = template_draft(mail, LeadAnalysis("sales_lead", ""), "Hashir")
     assert "budget range" in lead
+
+
+def test_model_draft_wrapping_is_removed():
+    from leadflow.drafter import clean_model_draft, draft_reply
+
+    raw = "Here's a draft reply:\n\n```\nSubject: Re: Chatbot\n\nHi Sam,\n\nThanks for writing.\n\nBest,\nHashir\n```"
+    assert clean_model_draft(raw) == "Hi Sam,\n\nThanks for writing.\n\nBest,\nHashir"
+    fenced = "```text\nSubject: Quote\nHi Sam,\nThanks for the details.\n```"
+    assert clean_model_draft(fenced) == "Hi Sam,\nThanks for the details."
+    assert clean_model_draft("Hi Sam, here's my reply: yes.") == "Hi Sam, here's my reply: yes."
+
+    class Blank(LLMClient):
+        def __init__(self):
+            self.config = LLMConfig(provider="fake", model="fake")
+
+        def complete(self, *a, **k):
+            return "```\n```"
+
+    mail = Email("m", "Sam Lee", "sam@acme.com", "Need a chatbot", "We want a chatbot.")
+    body = draft_reply(mail, LeadAnalysis("sales_lead", ""), Blank(), "Hashir")
+    assert body.startswith("Hi Sam,") and "Hashir" in body  # empty model output falls back to the template
