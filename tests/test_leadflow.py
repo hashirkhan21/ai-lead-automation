@@ -176,3 +176,17 @@ def test_reply_to_equal_to_sender_is_ignored():
     from leadflow.sources import _parse
     m = _parse(b"From: A <a@x.example>\r\nReply-To: a@x.example\r\nSubject: s\r\n\r\nbody", "id")
     assert m.reply_to == "" and m.reply_address == "a@x.example"
+
+
+def test_html_only_email_is_read_as_text():
+    from leadflow.sources import _parse
+    raw = (b"From: Omar Haddad <omar@brightdental.example>\r\nSubject: Need a booking chatbot\r\n"
+           b"MIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
+           b"<html><head><style>p{color:red}</style></head><body><p>Hi, we are looking for help to build a "
+           b"chatbot for appointment booking. Budget is $6,000 and we need it within 3 weeks.</p>"
+           b"<p>Omar Haddad<br>Founder, Bright Dental</p></body></html>")
+    mail = _parse(raw, "html-1")
+    assert "<p>" not in mail.body and "color:red" not in mail.body
+    a = rule_based_analysis(mail)
+    assert a.category == "sales_lead" and a.budget_usd == 6000
+    assert a.contact_role == "Founder" and a.company == "Bright Dental"  # signature lines survive as lines
