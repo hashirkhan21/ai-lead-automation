@@ -106,7 +106,11 @@ def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> s
 
 
 def _alert_text(score, name: str, company: str, need: str, budget, next_action: str) -> str:
-    budget = f"${int(float(budget)):,}" if str(budget or "").strip() else "not stated"
+    raw = str(budget if budget is not None else "").strip()
+    try:
+        budget = f"${int(float(raw.replace(',', '').lstrip('$'))):,}" if raw else "not stated"
+    except ValueError:  # edited by hand in the sheet, e.g. "5k" or "TBC": shown as written
+        budget = raw
     return (f":fire: Hot lead ({score}/100): {name}{' at ' + company if company else ''} - {need}. "
             f"Budget: {budget}. Next: {next_action}")
 

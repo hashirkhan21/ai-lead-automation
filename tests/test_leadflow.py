@@ -459,3 +459,10 @@ def test_a_failed_save_keeps_the_previous_sheet(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         sheet.save()
     assert (tmp_path / "leads.csv").read_text() == before
+
+
+@pytest.mark.parametrize("budget, shown", [("5000", "$5,000"), ("5000.0", "$5,000"), ("$7,500", "$7,500"),
+                                           ("5k", "5k"), ("TBC", "TBC"), ("", "not stated"), (None, "not stated")])
+def test_alert_text_shows_a_hand_edited_budget_as_written(budget, shown):
+    from leadflow.sinks import _alert_text
+    assert f"Budget: {shown}." in _alert_text(80, "Ann", "Acme", "a chatbot", budget, "Call today")
