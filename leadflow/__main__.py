@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import imaplib
 import os
+import socket
+import ssl
 from pathlib import Path
 
 from .llm import LLMClient, LLMError
@@ -27,6 +30,9 @@ def main(argv: list[str] | None = None) -> None:
         missing = [v for v in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD") if not os.getenv(v)]
         if missing:
             p.error(f"--imap needs {', '.join(missing)} set (see .env.example)")
+        for var in ("IMAP_SINCE_DAYS", "IMAP_PORT"):
+            if not os.getenv(var, "1").isdigit() or int(os.getenv(var, "1")) < 1:
+                p.error(f"{var} must be a whole number of 1 or more")
         emails = read_imap(os.environ["IMAP_HOST"], os.environ["IMAP_USER"], os.environ["IMAP_PASSWORD"],
                            mailbox=os.getenv("IMAP_MAILBOX", "INBOX"), since_days=int(os.getenv("IMAP_SINCE_DAYS", "7")),
                            port=int(os.getenv("IMAP_PORT", "993")))
@@ -42,7 +48,12 @@ def main(argv: list[str] | None = None) -> None:
     except LLMError as exc:
         p.error(str(exc))
     print(f"leadflow: backend={llm.config.provider}{' (' + llm.config.model + ')' if llm.config.model else ''}")
-    r = run(emails, llm, RunConfig(Path(args.out), args.signature, args.from_addr, args.webhook, args.reprocess))
+    try:
+        r = run(emails, llm, RunConfig(Path(args.out), args.signature, args.from_addr, args.webhook, args.reprocess))
+    except (imaplib.IMAP4.error, ConnectionError, TimeoutError, socket.gaierror, ssl.SSLError) as exc:
+        # wrong password, unknown host, refused or timed-out connection
+        p.exit(1, f"leadflow: could not read the mailbox: {exc}\n"
+                  "Nothing new was processed; the sheet keeps everything handled so far.\n")
     print(
         f"\nprocessed {r.processed}, skipped {r.skipped} already seen, {r.drafts} drafts, {r.alerts} alerts"
         f"{f' ({r.alerts_failed} failed)' if r.alerts_failed else ''}"

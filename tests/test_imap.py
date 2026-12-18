@@ -58,3 +58,23 @@ def test_missing_mailbox_is_an_error_and_still_logs_out(fake):
     with pytest.raises(imaplib.IMAP4.error, match="Archive"):
         list(read_imap("imap.example.com", "me", "pw", mailbox="Archive"))
     assert fake.instances[0].calls[-1] == ("logout",)
+
+
+def test_cli_reports_mailbox_errors_without_a_traceback(fake, monkeypatch, tmp_path, capsys):
+    from leadflow.__main__ import main
+
+    def refuse(self, user, password):
+        raise imaplib.IMAP4.error("AUTHENTICATIONFAILED Invalid credentials")
+
+    monkeypatch.setattr(FakeIMAP, "login", refuse)
+    for k, v in {"IMAP_HOST": "imap.example.com", "IMAP_USER": "me", "IMAP_PASSWORD": "pw", "LLM_PROVIDER": "offline"}.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(SystemExit) as exit_:
+        main(["--imap", "--out", str(tmp_path)])
+    assert exit_.value.code == 1
+    assert "could not read the mailbox: AUTHENTICATIONFAILED" in capsys.readouterr().err
+
+    monkeypatch.setenv("IMAP_SINCE_DAYS", "a week")
+    with pytest.raises(SystemExit):
+        main(["--imap", "--out", str(tmp_path)])
+    assert "IMAP_SINCE_DAYS must be a whole number" in capsys.readouterr().err
