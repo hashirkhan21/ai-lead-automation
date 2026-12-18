@@ -5,12 +5,12 @@ import argparse
 import os
 from pathlib import Path
 
-from .llm import LLMClient
+from .llm import LLMClient, LLMError
 from .pipeline import RunConfig, run
 from .sources import read_folder, read_imap
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Triage an inbox into a scored lead sheet and reply drafts.")
     p.add_argument("--inbox", help="folder of .eml files (demo mode)")
     p.add_argument("--imap", action="store_true", help="read unseen mail from IMAP_HOST / IMAP_USER / IMAP_PASSWORD")
@@ -19,16 +19,26 @@ def main() -> None:
     p.add_argument("--from-addr", default=os.getenv("LEADFLOW_FROM", "hello@youragency.example"))
     p.add_argument("--webhook", default=os.getenv("LEADFLOW_WEBHOOK_URL", ""), help="Slack/Zapier/n8n webhook for hot leads")
     p.add_argument("--reprocess", action="store_true", help="ignore the processed-message state")
-    args = p.parse_args()
+    args = p.parse_args(argv)
 
+    if args.imap and args.inbox:
+        p.error("give --inbox FOLDER or --imap, not both")
     if args.imap:
+        missing = [v for v in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD") if not os.getenv(v)]
+        if missing:
+            p.error(f"--imap needs {', '.join(missing)} set (see .env.example)")
         emails = read_imap(os.environ["IMAP_HOST"], os.environ["IMAP_USER"], os.environ["IMAP_PASSWORD"])
     elif args.inbox:
+        if not Path(args.inbox).is_dir():
+            p.error(f"--inbox {args.inbox!r} is not a folder")
         emails = read_folder(args.inbox)
     else:
         p.error("give --inbox FOLDER or --imap")
 
-    llm = LLMClient()
+    try:
+        llm = LLMClient()
+    except LLMError as exc:
+        p.error(str(exc))
     print(f"leadflow: backend={llm.config.provider}{' (' + llm.config.model + ')' if llm.config.model else ''}")
     r = run(emails, llm, RunConfig(Path(args.out), args.signature, args.from_addr, args.webhook, args.reprocess))
     print(

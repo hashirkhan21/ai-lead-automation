@@ -135,3 +135,23 @@ def test_loosely_typed_model_output_is_normalised():
 ])
 def test_budget_values_from_a_model(raw, expected):
     assert LeadAnalysis(category="sales_lead", summary="", budget_usd=raw).validate().budget_usd == expected
+
+
+@pytest.mark.parametrize("argv, env, message", [
+    (["--imap"], {}, "IMAP_HOST, IMAP_USER, IMAP_PASSWORD"),
+    (["--imap"], {"IMAP_HOST": "imap.example", "IMAP_USER": "me"}, "IMAP_PASSWORD"),
+    (["--inbox", "no/such/folder"], {}, "is not a folder"),
+    (["--inbox", str(INBOX), "--imap"], {}, "not both"),
+    (["--inbox", str(INBOX)], {"LLM_PROVIDER": "anthropic"}, "LLM_MODEL"),
+])
+def test_cli_explains_bad_config(monkeypatch, capsys, argv, env, message):
+    from leadflow.__main__ import main
+
+    for var in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD", "LLM_PROVIDER", "LLM_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(SystemExit) as exit_info:
+        main(argv)
+    assert exit_info.value.code == 2
+    assert message in capsys.readouterr().err
