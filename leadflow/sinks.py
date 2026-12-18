@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -78,10 +79,13 @@ class LeadSheet:
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         rows = sorted(self.rows.values(), key=lambda r: -int(r["score"] or 0))
-        with self.path.open("w", newline="", encoding="utf-8") as f:
+        # Written beside the sheet and swapped in, so a crash or Ctrl+C mid-save never leaves a cut-off sheet.
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        with tmp.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=SHEET_COLUMNS + self.extra_columns, restval="", extrasaction="ignore")
             w.writeheader()
             w.writerows({k: v if k in NUMERIC_COLUMNS or k in self.extra_columns else safe_cell(v) for k, v in r.items()} for r in rows)
+        os.replace(tmp, self.path)
 
 
 def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> str:

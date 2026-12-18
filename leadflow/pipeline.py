@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -43,7 +44,14 @@ class RunReport:
 def processed_ids(out_dir: str | Path) -> set[str]:
     """Message ids handled by earlier runs into this output folder."""
     path = Path(out_dir) / ".processed.json"
-    return set(json.loads(path.read_text())) if path.exists() else set()
+    if not path.exists():
+        return set()
+    try:
+        return set(json.loads(path.read_text()))
+    except (json.JSONDecodeError, TypeError):
+        # Damaged state file: the sheet lists every handled email too, so nothing is re-alerted.
+        print(f"  ! {path} is damaged; using the message ids in leads.csv instead")
+        return set(LeadSheet(Path(out_dir) / "leads.csv").rows)
 
 
 def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
@@ -57,7 +65,9 @@ def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
 
     def checkpoint() -> None:
         sheet.save()
-        state_path.write_text(json.dumps(sorted(seen)))
+        tmp = state_path.with_name(state_path.name + ".tmp")
+        tmp.write_text(json.dumps(sorted(seen)))
+        os.replace(tmp, state_path)  # never a half-written file, even if the run is killed here
 
     try:
         if cfg.webhook_url:

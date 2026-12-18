@@ -436,3 +436,26 @@ def test_reply_prefixes_do_not_count_toward_the_need_or_its_scope_points():
     a = score_lead(rule_based_analysis(e))
     assert a.need == "chatbot quote"
     assert not any("clear scope" in r for r in a.score_reasons)
+
+
+def test_a_damaged_state_file_falls_back_to_the_sheet(tmp_path):
+    cfg = RunConfig(out_dir=tmp_path, signature="Test")
+    first = run(read_folder(INBOX), offline(), cfg)
+    (tmp_path / ".processed.json").write_text('["half-writ')     # as if the run was killed mid-write
+    again = run(read_folder(INBOX), offline(), cfg)
+    assert again.processed == 0 and again.skipped == first.processed
+
+
+def test_a_failed_save_keeps_the_previous_sheet(tmp_path, monkeypatch):
+    import csv
+    from leadflow.sinks import LeadSheet
+    run(read_folder(INBOX), offline(), RunConfig(out_dir=tmp_path, signature="Test"))
+    before = (tmp_path / "leads.csv").read_text()
+    sheet = LeadSheet(tmp_path / "leads.csv")
+
+    def boom(self, rows):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(csv.DictWriter, "writerows", boom)
+    with pytest.raises(KeyboardInterrupt):
+        sheet.save()
+    assert (tmp_path / "leads.csv").read_text() == before
