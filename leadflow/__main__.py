@@ -50,6 +50,10 @@ def main(argv: list[str] | None = None) -> None:
         llm = LLMClient()
     except LLMError as exc:
         p.error(str(exc))
+    try:  # checked before any mail is read (reading is lazy) or any model is called
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        p.error(f"--out {args.out!r} can't be used as the output folder: {exc.strerror or exc}")
     if args.imap and args.from_addr.endswith(".example"):
         print(f"  ! drafts will say From: {args.from_addr}; set LEADFLOW_FROM or --from-addr to your address")
     print(f"leadflow: backend={llm.config.provider}{' (' + llm.config.model + ')' if llm.config.model else ''}")

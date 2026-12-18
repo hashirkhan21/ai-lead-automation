@@ -144,6 +144,7 @@ def test_budget_values_from_a_model(raw, expected):
     (["--inbox", str(INBOX), "--imap"], {}, "not both"),
     (["--inbox", str(INBOX)], {"LLM_PROVIDER": "anthropic"}, "LLM_MODEL"),
     (["--inbox", str(INBOX), "--webhook", "hooks.zapier.com/x"], {}, "--webhook must be an http(s) URL"),
+    (["--inbox", str(INBOX), "--out", str(INBOX / "01-lead-001.eml")], {}, "can't be used as the output folder"),
 ])
 def test_cli_explains_bad_config(monkeypatch, capsys, argv, env, message):
     from leadflow.__main__ import main
