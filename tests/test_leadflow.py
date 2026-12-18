@@ -292,3 +292,12 @@ class _Ok:
 def test_greeting_name(name, expected):
     from leadflow.drafter import greeting_name
     assert greeting_name(name) == expected
+
+
+def test_non_lead_mail_gets_no_sales_pitch():
+    from leadflow.drafter import template_draft
+    mail = Email("o1", "Ravi Patel", "ravi@x.example", "Thanks for the talk yesterday", "Great to meet you.")
+    other = template_draft(mail, LeadAnalysis("other", ""), "Hashir")
+    assert "budget" not in other.lower() and "kind of work we do" not in other and other.startswith("Hi Ravi,")
+    lead = template_draft(mail, LeadAnalysis("sales_lead", ""), "Hashir")
+    assert "budget range" in lead

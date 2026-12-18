@@ -15,6 +15,7 @@ Write the email body only (no subject line). 80-140 words. Plain text.
   (budget, timeline, current tools, data access), then propose a 20-minute call.
 - For support: acknowledge the problem, say the support team has it, and ask for any missing detail.
 - For partnerships: say the founder will review and reply this week.
+- For anything else: a brief thank-you that says we will read it properly and reply; no sales questions.
 Never promise prices, dates or features. Sign off as "{signature}"."""
 
 
@@ -49,6 +50,8 @@ def template_draft(email: Email, a: LeadAnalysis, signature: str) -> str:
         )
     elif a.category == "partnership":
         body = "Thanks for reaching out about working together. I've passed this to our founder, who will review it and reply this week."
+    elif a.category != "sales_lead":  # "other": not a request for our services, so no sales questions
+        body = f"Thanks for your email about \"{email.subject}\". I'll read it properly and get back to you shortly."
     else:
         questions = []
         if a.budget_usd is None:
