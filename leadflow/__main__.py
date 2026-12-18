@@ -32,7 +32,8 @@ def main() -> None:
     print(f"leadflow: backend={llm.config.provider}{' (' + llm.config.model + ')' if llm.config.model else ''}")
     r = run(emails, llm, RunConfig(Path(args.out), args.signature, args.from_addr, args.webhook, args.reprocess))
     print(
-        f"\nprocessed {r.processed}, skipped {r.skipped} already seen, {r.drafts} drafts, {r.alerts} alerts "
+        f"\nprocessed {r.processed}, skipped {r.skipped} already seen, {r.drafts} drafts, {r.alerts} alerts"
+        f"{f' ({r.alerts_failed} failed)' if r.alerts_failed else ''} "
         f"in {r.seconds:.2f}s\ncategories: {dict(r.by_category)}\nleads by priority: {dict(r.by_priority)}\n"
         f"sheet: {Path(args.out) / 'leads.csv'}  drafts: {Path(args.out) / 'drafts'}/"
     )

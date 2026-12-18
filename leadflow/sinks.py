@@ -80,11 +80,21 @@ def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> s
     return path.name
 
 
-def notify_webhook(url: str, mail: Email, a: LeadAnalysis) -> None:
-    """Post hot leads to Slack / Teams / Discord / Zapier / n8n (any JSON webhook)."""
+def notify_webhook(url: str, mail: Email, a: LeadAnalysis) -> bool:
+    """Post hot leads to Slack / Teams / Discord / Zapier / n8n (any JSON webhook).
+
+    Returns False instead of raising when the webhook is down or rejects the
+    post, so one broken alert never stops the rest of the inbox being processed.
+    The lead is still in the sheet either way.
+    """
     text = (
         f":fire: Hot lead ({a.score}/100): {mail.sender_name}"
         f"{' at ' + a.company if a.company else ''} - {a.need}. "
         f"Budget: {('$' + format(a.budget_usd, ',')) if a.budget_usd else 'not stated'}. Next: {a.next_action}"
     )
-    httpx.post(url, json={"text": text, "lead": json.loads(json.dumps(a.to_dict()))}, timeout=10).raise_for_status()
+    try:
+        httpx.post(url, json={"text": text, "lead": json.loads(json.dumps(a.to_dict()))}, timeout=10).raise_for_status()
+    except httpx.HTTPError as exc:
+        print(f"  ! webhook alert failed for {mail.message_id}: {exc}")
+        return False
+    return True

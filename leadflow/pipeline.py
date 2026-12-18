@@ -30,6 +30,7 @@ class RunReport:
     skipped: int = 0
     drafts: int = 0
     alerts: int = 0
+    alerts_failed: int = 0
     by_category: Counter = field(default_factory=Counter)
     by_priority: Counter = field(default_factory=Counter)
     seconds: float = 0.0
@@ -55,8 +56,10 @@ def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
             draft_file = write_draft(out / "drafts", mail, body, cfg.from_addr)
             report.drafts += 1
         if a.priority == "hot" and cfg.webhook_url:
-            notify_webhook(cfg.webhook_url, mail, a)
-            report.alerts += 1
+            if notify_webhook(cfg.webhook_url, mail, a):
+                report.alerts += 1
+            else:
+                report.alerts_failed += 1
         sheet.upsert(mail, a, draft_file)
         seen.add(mail.message_id)
         report.processed += 1

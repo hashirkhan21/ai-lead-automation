@@ -89,3 +89,31 @@ def test_pipeline_is_idempotent(tmp_path):
 def test_real_provider_requires_model():
     with pytest.raises(LLMError):
         LLMClient(LLMConfig(provider="anthropic", model=""))
+
+
+def test_broken_webhook_does_not_stop_the_run(tmp_path, monkeypatch):
+    import httpx
+
+    posted = []
+
+    def down(url, **kwargs):
+        posted.append(url)
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(httpx, "post", down)
+    cfg = RunConfig(out_dir=tmp_path, signature="Test", webhook_url="https://hooks.example/lead")
+    r = run(read_folder(INBOX), offline(), cfg)
+    assert r.processed == 10  # every email still triaged and written to the sheet
+    assert r.alerts == 0 and r.alerts_failed == 3 == len(posted)  # one try per hot lead
+    assert len((tmp_path / "leads.csv").read_text().strip().splitlines()) == 11
+
+
+def test_webhook_alert_success_is_counted(tmp_path, monkeypatch):
+    import httpx
+
+    def ok(url, **kwargs):
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", ok)
+    r = run(read_folder(INBOX), offline(), RunConfig(out_dir=tmp_path, webhook_url="https://hooks.example/lead"))
+    assert r.alerts == 3 and r.alerts_failed == 0
