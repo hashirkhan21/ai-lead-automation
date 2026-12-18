@@ -380,3 +380,31 @@ def test_drafts_quote_the_subject_without_reply_prefixes():
     mail.subject = "Re:"
     draft = template_draft(mail, LeadAnalysis(category="other", summary=""), "Hashir")
     assert "Thanks for your email. I'll read it" in draft and '""' not in draft
+
+
+def test_failed_alerts_are_resent_on_the_next_run(tmp_path, monkeypatch):
+    import csv
+    import httpx
+
+    posted = []
+
+    def down(url, **kwargs):
+        raise httpx.ConnectError("connection refused")
+
+    def ok(url, json=None, **kwargs):
+        posted.append(json)
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    cfg = RunConfig(out_dir=tmp_path, webhook_url="https://hooks.example/lead")
+    monkeypatch.setattr(httpx, "post", down)
+    assert run(read_folder(INBOX), offline(), cfg).alerts_failed == 3
+
+    monkeypatch.setattr(httpx, "post", ok)
+    second = run(read_folder(INBOX), offline(), cfg)
+    assert second.skipped == 10 and second.alerts_resent == 3 and second.alerts_failed == 0
+    assert all(p["text"].startswith(":fire: Hot lead (") and "Budget:" in p["text"] for p in posted)
+    with (tmp_path / "leads.csv").open() as f:
+        alerts = [r["alert"] for r in csv.DictReader(f)]
+    assert alerts.count("sent") == 3 and "failed" not in alerts
+
+    assert run(read_folder(INBOX), offline(), cfg).alerts_resent == 0 and len(posted) == 3

@@ -13,7 +13,7 @@ from .models import Email, LeadAnalysis
 SHEET_COLUMNS = [
     "message_id", "received_at", "sender_name", "sender_email", "reply_to", "subject", "category", "priority", "score",
     "company", "contact_role", "need", "budget_usd", "timeline", "urgency", "decision_maker",
-    "next_action", "score_reasons", "analyzed_by", "draft_file",
+    "next_action", "score_reasons", "analyzed_by", "draft_file", "alert",
 ]
 
 
@@ -49,7 +49,7 @@ class LeadSheet:
                 self.extra_columns = [c for c in reader.fieldnames or [] if c and c not in SHEET_COLUMNS]
                 self.rows = {r["message_id"]: r for r in reader}
 
-    def upsert(self, mail: Email, a: LeadAnalysis, draft_file: str = "") -> None:
+    def upsert(self, mail: Email, a: LeadAnalysis, draft_file: str = "", alert: str = "") -> None:
         kept = {c: v for c, v in self.rows.get(mail.message_id, {}).items() if c in self.extra_columns}
         self.rows[mail.message_id] = kept | {
             "message_id": mail.message_id,
@@ -72,6 +72,7 @@ class LeadSheet:
             "score_reasons": "; ".join(a.score_reasons),
             "analyzed_by": a.analyzed_by,
             "draft_file": draft_file,
+            "alert": alert,                 # "sent", "failed" (tried again next run) or "" (no alert)
         }
 
     def save(self) -> None:
@@ -100,21 +101,44 @@ def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> s
     return path.name
 
 
+def _alert_text(score, name: str, company: str, need: str, budget, next_action: str) -> str:
+    budget = f"${int(float(budget)):,}" if str(budget or "").strip() else "not stated"
+    return (f":fire: Hot lead ({score}/100): {name}{' at ' + company if company else ''} - {need}. "
+            f"Budget: {budget}. Next: {next_action}")
+
+
+def _post(url: str, payload: dict, label: str) -> bool:
+    try:
+        httpx.post(url, json=payload, timeout=10).raise_for_status()
+    except httpx.HTTPError as exc:
+        print(f"  ! webhook alert failed for {label}: {exc}")
+        return False
+    return True
+
+
 def notify_webhook(url: str, mail: Email, a: LeadAnalysis) -> bool:
     """Post hot leads to Slack / Teams / Discord / Zapier / n8n (any JSON webhook).
 
     Returns False instead of raising when the webhook is down or rejects the
     post, so one broken alert never stops the rest of the inbox being processed.
-    The lead is still in the sheet either way.
+    The lead is still in the sheet either way, marked alert=failed, and the
+    next run tries that alert again (see resend_failed_alerts).
     """
-    text = (
-        f":fire: Hot lead ({a.score}/100): {mail.sender_name}"
-        f"{' at ' + a.company if a.company else ''} - {a.need}. "
-        f"Budget: {('$' + format(a.budget_usd, ',')) if a.budget_usd else 'not stated'}. Next: {a.next_action}"
-    )
-    try:
-        httpx.post(url, json={"text": text, "lead": json.loads(json.dumps(a.to_dict()))}, timeout=10).raise_for_status()
-    except httpx.HTTPError as exc:
-        print(f"  ! webhook alert failed for {mail.message_id}: {exc}")
-        return False
-    return True
+    text = _alert_text(a.score, mail.sender_name, a.company, a.need, a.budget_usd, a.next_action)
+    return _post(url, {"text": text, "lead": json.loads(json.dumps(a.to_dict()))}, mail.message_id)
+
+
+def resend_failed_alerts(url: str, sheet: "LeadSheet", skip: set[str] = frozenset()) -> tuple[int, int]:
+    """Try again the alerts that failed on an earlier run, from the sheet row. Returns (sent, still_failed)."""
+    sent = failed = 0
+    for mid, row in sheet.rows.items():
+        if row.get("alert") != "failed" or mid in skip:
+            continue
+        text = _alert_text(row.get("score"), row.get("sender_name", ""), row.get("company", ""),
+                           row.get("need", ""), row.get("budget_usd"), row.get("next_action", ""))
+        lead = {k: row.get(k, "") for k in SHEET_COLUMNS if k != "alert"}
+        if _post(url, {"text": text, "lead": lead}, mid):
+            row["alert"], sent = "sent", sent + 1
+        else:
+            failed += 1
+    return sent, failed

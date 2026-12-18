@@ -58,7 +58,8 @@ def main(argv: list[str] | None = None) -> None:
                   "Mail handled before the error is saved in the sheet; the rest is read on the next run.\n")
     print(
         f"\nprocessed {r.processed}, skipped {r.skipped} already seen, {r.drafts} drafts, {r.alerts} alerts"
-        f"{f' ({r.alerts_failed} failed)' if r.alerts_failed else ''}"
+        f"{f' ({r.alerts_failed} failed, tried again next run)' if r.alerts_failed else ''}"
+        f"{f', {r.alerts_resent} earlier alerts resent' if r.alerts_resent else ''}"
         f"{f', {r.automated} automated (not replied to)' if r.automated else ''}"
         f"{f', {r.failed} emails failed (retried next run)' if r.failed else ''} "
         f"in {r.seconds:.2f}s\ncategories: {dict(r.by_category)}\nleads by priority: {dict(r.by_priority)}\n"

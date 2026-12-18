@@ -25,7 +25,8 @@ a webhook (Slack, Teams, Zapier, n8n) when a hot lead lands.
   mailing-list mail (spotted from `Auto-Submitted`, `Precedence`, `List-Unsubscribe` and similar headers)
   are logged without a model call, a draft or an alert, so the tool never answers a robot.
 - **Alerts**: hot leads are posted to any JSON webhook. If the webhook is down, the failure is logged and
-  counted in the run report, and the rest of the inbox is still processed.
+  counted in the run report, and the rest of the inbox is still processed. The sheet's `alert` column says
+  `sent` or `failed`, and the next run with `--webhook` tries the failed ones again.
 - **Safe to run on a schedule**: processed message ids are stored, so a cron job or n8n trigger only
   handles new mail. Progress is saved every 10 emails and when a run is interrupted, and an email that
   fails is logged and retried on the next run instead of stopping the rest.

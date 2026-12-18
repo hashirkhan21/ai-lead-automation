@@ -12,7 +12,7 @@ from .analyzer import analyze, score_lead
 from .drafter import draft_reply
 from .llm import LLMClient
 from .models import Email, LeadAnalysis
-from .sinks import LeadSheet, notify_webhook, write_draft
+from .sinks import LeadSheet, notify_webhook, resend_failed_alerts, write_draft
 
 
 @dataclass
@@ -32,6 +32,7 @@ class RunReport:
     drafts: int = 0
     alerts: int = 0
     alerts_failed: int = 0
+    alerts_resent: int = 0           # alerts that failed on an earlier run and went through this time
     failed: int = 0
     automated: int = 0               # auto-replies, bounces and list mail: logged only
     by_category: Counter = field(default_factory=Counter)
@@ -53,12 +54,15 @@ def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
         state_path.write_text(json.dumps(sorted(seen)))
 
     try:
+        if cfg.webhook_url:
+            sent, still = resend_failed_alerts(cfg.webhook_url, sheet)
+            report.alerts_resent, report.alerts_failed = sent, still
         for mail in emails:
             if mail.message_id in seen:
                 report.skipped += 1
                 continue
             try:
-                draft_file = ""
+                draft_file, alert = "", ""
                 if mail.automated:  # logged, but no model call, no draft and no alert
                     a = score_lead(LeadAnalysis("other", f"Automated message ({mail.automated})", analyzed_by="headers"))
                     a.next_action = "No reply: automated message"
@@ -73,13 +77,15 @@ def run(emails: Iterable[Email], llm: LLMClient, cfg: RunConfig) -> RunReport:
                 if a.priority == "hot" and cfg.webhook_url:
                     if notify_webhook(cfg.webhook_url, mail, a):
                         report.alerts += 1
+                        alert = "sent"
                     else:
                         report.alerts_failed += 1
+                        alert = "failed"
             except Exception as exc:  # one bad email must not stop the inbox; it is retried next run
                 report.failed += 1
                 print(f"  ! failed on {mail.message_id} ({mail.subject[:50]!r}), will retry next run: {exc!r}")
                 continue
-            sheet.upsert(mail, a, draft_file)
+            sheet.upsert(mail, a, draft_file, alert)
             seen.add(mail.message_id)
             report.processed += 1
             report.by_category[a.category] += 1
