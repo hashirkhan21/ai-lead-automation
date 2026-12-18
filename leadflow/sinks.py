@@ -11,7 +11,7 @@ import httpx
 from .models import Email, LeadAnalysis
 
 SHEET_COLUMNS = [
-    "message_id", "received_at", "sender_name", "sender_email", "subject", "category", "priority", "score",
+    "message_id", "received_at", "sender_name", "sender_email", "reply_to", "subject", "category", "priority", "score",
     "company", "contact_role", "need", "budget_usd", "timeline", "urgency", "decision_maker",
     "next_action", "score_reasons", "analyzed_by", "draft_file",
 ]
@@ -37,6 +37,7 @@ class LeadSheet:
             "received_at": mail.received_at,
             "sender_name": mail.sender_name,
             "sender_email": mail.sender_email,
+            "reply_to": mail.reply_to,
             "subject": mail.subject,
             "category": a.category,
             "priority": a.priority,
@@ -69,7 +70,7 @@ def write_draft(folder: str | Path, mail: Email, body: str, from_addr: str) -> s
     folder.mkdir(parents=True, exist_ok=True)
     msg = EmailMessage()
     msg["From"] = from_addr
-    msg["To"] = mail.sender_email
+    msg["To"] = mail.reply_address
     msg["Subject"] = mail.subject if mail.subject.lower().startswith("re:") else f"Re: {mail.subject}"
     msg["In-Reply-To"] = f"<{mail.message_id}>"
     msg["X-Leadflow-Status"] = "draft - review before sending"

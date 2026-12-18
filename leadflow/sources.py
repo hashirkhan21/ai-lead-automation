@@ -16,6 +16,10 @@ def _parse(raw: bytes, fallback_id: str) -> Email:
     name, addr = parseaddr(msg.get("From", ""))
     part = msg.get_body(preferencelist=("plain", "html"))
     body = part.get_content() if part else ""
+    reply_name, reply_to = parseaddr(msg.get("Reply-To", ""))
+    reply_to = reply_to.lower() if "@" in reply_to and reply_to.lower() != addr.lower() else ""
+    if reply_to and reply_name:
+        name = reply_name  # a contact form sends "From: Website Form"; the person is in Reply-To
     return Email(
         message_id=(msg.get("Message-ID") or fallback_id).strip("<>"),
         sender_name=name or addr.split("@")[0],
@@ -23,6 +27,7 @@ def _parse(raw: bytes, fallback_id: str) -> Email:
         subject=msg.get("Subject", "").strip(),
         body=body.strip(),
         received_at=msg.get("Date", ""),
+        reply_to=reply_to,
     )
 
 

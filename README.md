@@ -17,7 +17,7 @@ a webhook (Slack, Teams, Zapier, n8n) when a hot lead lands.
   so it is consistent and every point has a reason (`budget $12,000 stated (+30)`).
 - **Lead sheet**: `leads.csv`, sorted by score, upserted by message id so re-runs never duplicate rows.
   The `LeadSheet` class is the one place to swap in Google Sheets, Airtable or a CRM.
-- **Reply drafts**: `.eml` drafts with the right `To`, `Subject` and `In-Reply-To`. Nothing is sent:
+- **Reply drafts**: `.eml` drafts with the right `To` (the `Reply-To` address when a contact form sent the email), `Subject` and `In-Reply-To`. Nothing is sent:
   a person reviews each draft. Spam and vendor pitches get no draft.
 - **Alerts**: hot leads are posted to any JSON webhook. If the webhook is down, the failure is logged and
   counted in the run report, and the rest of the inbox is still processed.

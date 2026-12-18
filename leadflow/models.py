@@ -14,6 +14,11 @@ class Email:
     subject: str
     body: str
     received_at: str = ""
+    reply_to: str = ""                # Reply-To address when it differs from From (web forms, CRMs)
+
+    @property
+    def reply_address(self) -> str:
+        return self.reply_to or self.sender_email
 
     @property
     def domain(self) -> str:

@@ -155,3 +155,24 @@ def test_cli_explains_bad_config(monkeypatch, capsys, argv, env, message):
         main(argv)
     assert exit_info.value.code == 2
     assert message in capsys.readouterr().err
+
+
+def test_drafts_go_to_the_reply_to_address(tmp_path):
+    # Website contact forms send from a no-reply address and put the visitor in Reply-To.
+    raw = (b"From: Website Form <no-reply@forms.example>\r\nReply-To: Lena Fox <lena@foxdesign.example>\r\n"
+           b"Subject: Need a quote for a booking chatbot\r\nMessage-ID: <form-1@forms.example>\r\n\r\n"
+           b"We are looking for help to build a chatbot. Budget $4,000.\r\n")
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "form.eml").write_bytes(raw)
+    mail = next(read_folder(tmp_path / "in"))
+    assert mail.reply_to == "lena@foxdesign.example" and mail.reply_address == "lena@foxdesign.example"
+    run([mail], offline(), RunConfig(out_dir=tmp_path / "out"))
+    draft = next((tmp_path / "out" / "drafts").glob("*.eml")).read_text()
+    assert "To: lena@foxdesign.example" in draft and "Hi Lena," in draft
+    assert "lena@foxdesign.example" in (tmp_path / "out" / "leads.csv").read_text()
+
+
+def test_reply_to_equal_to_sender_is_ignored():
+    from leadflow.sources import _parse
+    m = _parse(b"From: A <a@x.example>\r\nReply-To: a@x.example\r\nSubject: s\r\n\r\nbody", "id")
+    assert m.reply_to == "" and m.reply_address == "a@x.example"
