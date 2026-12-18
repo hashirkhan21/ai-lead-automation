@@ -1,5 +1,7 @@
 # AI Lead Automation: inbox to scored lead sheet and reply drafts
 
+[![tests](https://github.com/hashirkhan21/ai-lead-automation/actions/workflows/tests.yml/badge.svg)](https://github.com/hashirkhan21/ai-lead-automation/actions/workflows/tests.yml)
+
 Small agencies and service businesses lose deals because inquiries sit in a busy inbox next to support
 requests, vendor pitches and spam. **leadflow** reads every new email, works out what it is, pulls out the
 facts a salesperson needs (company, role, budget, timeline, urgency), scores each lead from 0 to 100 with
@@ -122,8 +124,13 @@ benchmark: with real mail, use the LLM backend and spot-check the sheet for the 
 
 ## Tests
 
+GitHub Actions runs the suite on Python 3.11 and 3.13 for every push and pull request (no API keys needed).
+
 `pytest -q` covers category labels on the sample inbox, scoring bounds and reasons, budget range parsing,
 LLM JSON handling (with a fake model), fallback when the model fails, and idempotent re-runs.
+`tests/test_llm_client.py` fakes the HTTP layer to check the LLM client's retry rules: rate limits,
+5xx errors and timeouts are retried, a bad key fails at once.
+
 
 ## Extending
 
