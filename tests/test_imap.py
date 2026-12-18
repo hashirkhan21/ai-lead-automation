@@ -103,3 +103,15 @@ def test_limit_counts_only_mail_not_processed_before(fake, monkeypatch):
     assert got == ["m2@x.example", "m3@x.example"]
     fetched = [c[2] for c in fake.instances[0].calls if c[:2] == ("uid", "FETCH") and "HEADER" not in c[3]]
     assert fetched == [b"2", b"3"]  # full bodies only for the new mail
+
+
+def test_live_run_warns_about_the_placeholder_from_address(fake, monkeypatch, tmp_path, capsys):
+    from leadflow.__main__ import main
+
+    for k, v in {"IMAP_HOST": "imap.example.com", "IMAP_USER": "me", "IMAP_PASSWORD": "pw", "LLM_PROVIDER": "offline"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("LEADFLOW_FROM", raising=False)
+    main(["--imap", "--out", str(tmp_path)])
+    assert "set LEADFLOW_FROM or --from-addr" in capsys.readouterr().out
+    main(["--imap", "--out", str(tmp_path / "b"), "--from-addr", "hashir@agency.com"])
+    assert "LEADFLOW_FROM" not in capsys.readouterr().out

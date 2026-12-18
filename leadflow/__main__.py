@@ -16,7 +16,7 @@ from .sources import read_folder, read_imap
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Triage an inbox into a scored lead sheet and reply drafts.")
     p.add_argument("--inbox", help="folder of .eml files (demo mode)")
-    p.add_argument("--imap", action="store_true", help="read unseen mail from IMAP_HOST / IMAP_USER / IMAP_PASSWORD")
+    p.add_argument("--imap", action="store_true", help="read the last IMAP_SINCE_DAYS of mail (read-only) from IMAP_HOST / IMAP_USER / IMAP_PASSWORD")
     p.add_argument("--out", default="output", help="output folder")
     p.add_argument("--signature", default=os.getenv("LEADFLOW_SIGNATURE", "The Team"))
     p.add_argument("--from-addr", default=os.getenv("LEADFLOW_FROM", "hello@youragency.example"))
@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> None:
         llm = LLMClient()
     except LLMError as exc:
         p.error(str(exc))
+    if args.imap and args.from_addr.endswith(".example"):
+        print(f"  ! drafts will say From: {args.from_addr}; set LEADFLOW_FROM or --from-addr to your address")
     print(f"leadflow: backend={llm.config.provider}{' (' + llm.config.model + ')' if llm.config.model else ''}")
     try:
         r = run(emails, llm, RunConfig(Path(args.out), args.signature, args.from_addr, args.webhook, args.reprocess))
