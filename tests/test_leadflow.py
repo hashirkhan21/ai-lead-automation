@@ -517,3 +517,20 @@ def test_model_budget_values(value, expected):
     from leadflow.models import _as_budget
 
     assert _as_budget(value) == expected
+
+
+def test_failed_webhook_never_prints_the_secret_url(capsys, monkeypatch):
+    import httpx
+
+    from leadflow.sinks import _post
+
+    secret = "https://hooks.slack.com/services/T000/B000/SECRETPART"
+
+    def rejected(url, **kwargs):
+        resp = httpx.Response(404, request=httpx.Request("POST", url))
+        raise httpx.HTTPStatusError("Client error '404' for url " + url, request=resp.request, response=resp)
+
+    monkeypatch.setattr(httpx, "post", rejected)
+    assert _post(secret, {}, "lead x") is False
+    out = capsys.readouterr().out
+    assert "SECRETPART" not in out and "HTTP 404" in out

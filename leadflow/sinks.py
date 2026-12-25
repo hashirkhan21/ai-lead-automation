@@ -132,7 +132,10 @@ def _post(url: str, payload: dict, label: str) -> bool:
     try:
         httpx.post(url, json=payload, timeout=10).raise_for_status()
     except httpx.HTTPError as exc:
-        print(f"  ! webhook alert failed for {label}: {exc}")
+        # The webhook URL is a secret (anyone with it can post), so only the status or error type is printed.
+        status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+        reason = f"HTTP {status}" if status else type(exc).__name__
+        print(f"  ! webhook alert failed for {label}: {reason}")
         return False
     return True
 
