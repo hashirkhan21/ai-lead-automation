@@ -290,6 +290,8 @@ class _Ok:
     ("jane", "Jane"), ("jane.smith42", "there"), ("info", "there"), ("Website Form", "there"), ("", "there"), ("  ", "there"),
     ("Anne-Marie O'Neil", "Anne-Marie"), ("José García", "José"), ("12345", "there"), ("a@b.com", "there"),
     ("McDonald, Ronald", "Ronald"), ("DeShawn Lee", "DeShawn"),
+    ("Dr. Jane Doe", "Jane"), ("MR JOHN SMITH", "John"), ("Prof Ana López", "Ana"), ("Ms", "there"),
+    ("Dr.", "there"), ("Doctor Who", "Doctor"),
 ])
 def test_greeting_name(name, expected):
     from leadflow.drafter import greeting_name
@@ -385,6 +387,18 @@ def test_drafts_quote_the_subject_without_reply_prefixes():
     mail.subject = "Re:"
     draft = template_draft(mail, LeadAnalysis(category="other", summary=""), "Hashir")
     assert "Thanks for your email. I'll read it" in draft and '""' not in draft
+
+
+@pytest.mark.parametrize("subject, topic", [
+    ("Re: [EXT] Website redesign", "Website redesign"),
+    ("[EXTERNAL] RE: quote", "quote"),
+    ("EXTERNAL: New project", "New project"),
+    ("[Project X] kickoff", "[Project X] kickoff"),
+    ("External audit help", "External audit help"),
+])
+def test_subject_topic_drops_mail_gateway_tags(subject, topic):
+    from leadflow.drafter import subject_topic
+    assert subject_topic(subject) == topic
 
 
 def test_failed_alerts_are_resent_on_the_next_run(tmp_path, monkeypatch):

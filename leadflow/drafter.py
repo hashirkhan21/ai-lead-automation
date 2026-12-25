@@ -23,6 +23,9 @@ _MAILBOX_NAMES = {"info", "sales", "admin", "contact", "hello", "hi", "support",
                   "inquiries", "accounts", "billing", "website", "noreply", "mail"}
 
 
+_TITLES = {"mr", "mrs", "ms", "miss", "mx", "dr", "prof", "professor"}
+
+
 def greeting_name(sender_name: str) -> str:
     """First name to greet, or "there" when the display name is not a person's name.
 
@@ -33,18 +36,27 @@ def greeting_name(sender_name: str) -> str:
     if "," in name:
         last, _, rest = name.partition(",")
         name = rest.strip() or last.strip()
-    first = name.split()[0] if name.split() else ""
+    words = name.split()
+    while words and words[0].lower().rstrip(".") in _TITLES:
+        words = words[1:]  # "Dr. Jane Doe" -> "Jane"
+    first = words[0] if words else ""
     if (not first or not re.fullmatch(r"[^\W\d_][\w'-]*", first) or "@" in name
             or first.lower() in _MAILBOX_NAMES):
         return "there"
     return first if not first.isupper() and not first.islower() else first.capitalize()
 
 
-_REPLY_PREFIX = re.compile(r"^\s*(?:(?:re|fwd?|aw|wg|sv|antw)\s*(?:\[\d+\])?\s*:\s*)+", re.I)
+_REPLY_PREFIX = re.compile(
+    r"^\s*(?:(?:re|fwd?|aw|wg|sv|antw)\s*(?:\[\d+\])?\s*:\s*"
+    # tags that company mail gateways add to outside mail: "[EXT]", "[External]", "EXTERNAL:"
+    r"|\[(?:ext|external|external email|external sender)\]\s*:?\s*|external\s*:\s*)+",
+    re.I,
+)
 
 
 def subject_topic(subject: str) -> str:
-    """The subject without "Re:"/"Fwd:" prefixes, for quoting back in a reply; "" if nothing is left."""
+    """The subject without "Re:"/"Fwd:" prefixes or "[EXT]" gateway tags, for quoting back
+    in a reply; "" if nothing is left."""
     return " ".join(_REPLY_PREFIX.sub("", subject).split())
 
 
