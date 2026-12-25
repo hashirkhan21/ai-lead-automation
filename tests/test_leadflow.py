@@ -354,6 +354,10 @@ def test_columns_added_by_a_person_survive_reruns(tmp_path):
     ("we pay $40/hour, total budget $6k", 6000),
     ("rate is $35 per hour", None),
     ("$2k/month retainer", 2000),
+    ("a $1.5 million rollout", 1_500_000),
+    ("$2M budget", 2_000_000),
+    ("$1-2M range", 1_000_000),
+    ("budget of 25 thousand dollars", 25_000),
 ])
 def test_budget_phrasings(text, expected):
     from leadflow.analyzer import _first_money
@@ -506,3 +510,10 @@ def test_two_emails_whose_ids_look_alike_get_separate_drafts(tmp_path):
 def test_free_mail_domains_are_not_taken_as_the_company(sender, company):
     e = Email("fm", "Ann", sender, "Chatbot quote", "We are looking for help to build a chatbot.")
     assert rule_based_analysis(e).company == company
+
+
+@pytest.mark.parametrize("value,expected", [("1.5M", 1_500_000), ("12k", 12_000), ("$12,000", 12_000), ("TBD", None)])
+def test_model_budget_values(value, expected):
+    from leadflow.models import _as_budget
+
+    assert _as_budget(value) == expected

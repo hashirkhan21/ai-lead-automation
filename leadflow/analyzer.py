@@ -45,9 +45,9 @@ _ROLE_RE = re.compile(
     r"\b(Founder|Co-?Founder|CEO|CTO|COO|Owner|Director[\w ]*|Head of [\w ]+|VP [\w ]+|(?:[A-Z][a-z]+ )?Manager|Engineer|Consultant)\b",
 )
 _DECISION_RE = re.compile(r"founder|ceo|cto|coo|owner|director|head of|vp ", re.I)
-_AMOUNT = r"(\d[\d,]*(?:\.\d+)?)\s*(k|K)?"
-_UPPER = r"(?:\s*(?:-|to|–)\s*(?:\$|usd\s?)?\s?(\d[\d,]*(?:\.\d+)?)\s*(k|K)?)?"
-# "$5k", "$5-10k", "USD 8,000", "8,000 USD"
+_AMOUNT = r"(\d[\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?\b"
+_UPPER = r"(?:\s*(?:-|to|–)\s*(?:\$|usd\s?)?\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?\b)?"
+# "$5k", "$5-10k", "$1.5 million", "USD 8,000", "8,000 USD"
 _MONEY_RE = re.compile(
     r"(?:\$\s?|\busd\s?)" + _AMOUNT + _UPPER + r"|\b" + _AMOUNT + _UPPER + r"\s*(?:usd|dollars)\b", re.I
 )
@@ -58,6 +58,11 @@ _TIMELINE_RE = re.compile(
     r"within \d+ (?:days|weeks|months)|in \d+ (?:days|weeks|months)|before [\w ]{3,20})",
     re.I,
 )
+
+
+def _scale(suffix: str | None) -> int:
+    s = (suffix or "").lower()
+    return 1_000_000 if s in ("m", "million") else 1000 if s in ("k", "thousand") else 1
 
 
 def _first_money(text: str) -> int | None:
@@ -72,8 +77,10 @@ def _first_money(text: str) -> int | None:
         if _RATE_RE.match(text, m.end()):
             continue
         value = float(low.replace(",", ""))
-        if low_k or (high_k and high and value < float(high.replace(",", ""))):
-            value *= 1000
+        if low_k:
+            value *= _scale(low_k)
+        elif high_k and high and value < float(high.replace(",", "")):
+            value *= _scale(high_k)  # "$5-10k": the k covers both ends
         return int(value)
     return None
 

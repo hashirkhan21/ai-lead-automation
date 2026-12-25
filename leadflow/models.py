@@ -76,13 +76,14 @@ def _as_bool(value) -> bool:
 
 
 def _as_budget(value) -> int | None:
-    """12000, 12000.0, "12000", "$12,000", "12k" -> 12000; anything else -> None."""
+    """12000, 12000.0, "12000", "$12,000", "12k" -> 12000; "1.5M" -> 1500000; anything else -> None."""
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
         return int(value) if value >= 0 else None
-    m = re.fullmatch(r"\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([kK])?\s*(?:usd|USD)?\s*", str(value))
+    m = re.fullmatch(r"\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([kKmM])?\s*(?:usd|USD)?\s*", str(value))
     if not m:
         return None
     amount = float(m.group(1).replace(",", ""))
-    return int(amount * 1000 if m.group(2) else amount)
+    scale = {"k": 1000, "m": 1_000_000}.get((m.group(2) or "").lower(), 1)
+    return int(amount * scale)
