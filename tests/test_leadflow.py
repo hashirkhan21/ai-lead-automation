@@ -385,6 +385,7 @@ def test_drafts_quote_the_subject_without_reply_prefixes():
 
 def test_failed_alerts_are_resent_on_the_next_run(tmp_path, monkeypatch):
     import csv
+
     import httpx
 
     posted = []
@@ -449,6 +450,7 @@ def test_a_damaged_state_file_falls_back_to_the_sheet(tmp_path):
 
 def test_a_failed_save_keeps_the_previous_sheet(tmp_path, monkeypatch):
     import csv
+
     from leadflow.sinks import LeadSheet
     run(read_folder(INBOX), offline(), RunConfig(out_dir=tmp_path, signature="Test"))
     before = (tmp_path / "leads.csv").read_text()
@@ -471,7 +473,7 @@ def test_alert_text_shows_a_hand_edited_budget_as_written(budget, shown):
 
 @pytest.mark.parametrize("refs, expected", [
     (b"", "References: <lead-9@acme.example>"),
-    (b"References: <first@ours.example>\r\n  <second@acme.example>\r\n", 
+    (b"References: <first@ours.example>\r\n  <second@acme.example>\r\n",
      "References: <first@ours.example> <second@acme.example> <lead-9@acme.example>"),
 ])
 def test_drafts_carry_references_so_they_join_the_thread(tmp_path, refs, expected):

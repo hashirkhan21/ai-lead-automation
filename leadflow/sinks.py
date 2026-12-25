@@ -149,7 +149,7 @@ def notify_webhook(url: str, mail: Email, a: LeadAnalysis) -> bool:
     return _post(url, {"text": text, "lead": json.loads(json.dumps(a.to_dict()))}, mail.message_id)
 
 
-def resend_failed_alerts(url: str, sheet: "LeadSheet", skip: set[str] = frozenset()) -> tuple[int, int]:
+def resend_failed_alerts(url: str, sheet: LeadSheet, skip: set[str] = frozenset()) -> tuple[int, int]:
     """Try again the alerts that failed on an earlier run, from the sheet row. Returns (sent, still_failed)."""
     sent = failed = 0
     for mid, row in sheet.rows.items():

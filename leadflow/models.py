@@ -45,7 +45,7 @@ class LeadAnalysis:
     next_action: str = ""
     analyzed_by: str = "rules"        # rules | llm
 
-    def validate(self) -> "LeadAnalysis":
+    def validate(self) -> LeadAnalysis:
         """Normalise fields, mostly for model output, which is often loosely typed.
 
         Models write "Sales Lead" for sales_lead, "false" for false, "$12k" for 12000

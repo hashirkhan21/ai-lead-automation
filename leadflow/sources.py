@@ -4,13 +4,12 @@ from __future__ import annotations
 import email
 import email.policy
 import imaplib
-from datetime import date, timedelta
 import re
+from collections.abc import Collection, Iterator
+from datetime import UTC, date, timedelta
 from email.utils import parseaddr, parsedate_to_datetime
-from datetime import timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Collection, Iterator
 
 from .models import Email
 
@@ -89,8 +88,8 @@ def iso_date(header: str) -> str:
     except (TypeError, ValueError, IndexError):
         return header.strip()
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _content(part) -> str:
